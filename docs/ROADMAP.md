@@ -1,0 +1,17 @@
+# Official To Do Roadmap
+
+Source: [the official assignment](../I2SE_Exe4.docx.pdf).
+Task numbering and order follow the assignment. Statuses are project tracking
+metadata. Work proceeds one task at a time, with user review between tasks.
+
+1. Create a repository and define the problem and project scope in the README. **Status: Completed.**
+2. Define an SRS (Software Requirements Specification). **Status: Pending.**
+3. Perform a short technical review of related simulations. **Status: Pending.**
+4. Find or construct a simulation as close as possible to the real video and control behavior of the RC mini car. **Status: Pending.**
+5. Given simulation video, design a control-loop framework for driving the car in the simulation. **Status: Pending.**
+6. Add an overlay to RC car video showing the lane center and required Wheel and Speed commands; reverse is not required. **Status: Pending.**
+7. Define the training mechanism and benchmark for the car, both in simulation and on real videos. **Status: Pending.**
+8. Define a testing strategy. **Status: Pending.**
+9. Perform races and record the original video, overlay video, and a CSV with time, frame, wheel, and speed commands at the original video frame rate. **Status: Pending.**
+10. Perform a well-recorded classroom demo. **Status: Pending.**
+11. Conclude the assignment with a short description of the framework results. **Status: Pending.**
