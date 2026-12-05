@@ -5,7 +5,7 @@ Task numbering and order follow the assignment. Statuses are project tracking
 metadata. Work proceeds one task at a time, with user review between tasks.
 
 1. Create a repository and define the problem and project scope in the README. **Status: Completed.**
-2. Define an SRS (Software Requirements Specification). **Status: Pending.**
+2. Define an SRS (Software Requirements Specification). **Status: Completed.**
 3. Perform a short technical review of related simulations. **Status: Pending.**
 4. Find or construct a simulation as close as possible to the real video and control behavior of the RC mini car. **Status: Pending.**
 5. Given simulation video, design a control-loop framework for driving the car in the simulation. **Status: Pending.**
