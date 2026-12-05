@@ -36,7 +36,11 @@ def intervals(mask, paint, max_gap=160):
 
 
 class ImageController:
-    def __init__(self):
+    def __init__(self, config=None):
+        config = config or {}
+        self.steering_gain = config.get('steering_gain', 1.)
+        self.throttle_scale = config.get('throttle_scale', 1.)
+        self.current_weight = config.get('steering_current_weight', .65)
         self.previous_steering = 0.0
         self.width_slope = None
 
@@ -91,11 +95,12 @@ class ImageController:
         near = np.mean([x for x, y in valid[:3]])
         error_far = (far - w / 2) / (w / 2)
         error_near = (near - w / 2) / (w / 2)
-        raw = float(np.clip(2.5 * error_far + .5 * error_near, -1., 1.))
-        steering = .65 * raw + .35 * self.previous_steering
+        raw = float(np.clip(self.steering_gain * (2.5 * error_far + .5 * error_near), -1., 1.))
+        steering = self.current_weight * raw + (1-self.current_weight) * self.previous_steering
         self.previous_steering = steering
         throttle = .065 - .030 * min(1., abs(steering) * 1.5)
         if confidence < .8:
             throttle = min(throttle, .055)
+        throttle = float(np.clip(throttle*self.throttle_scale, 0, 1))
         reason = "one_boundary_inferred" if single else "visual_corridor"
         return Decision(steering, throttle, 0., confidence, reason, centers, boundaries)

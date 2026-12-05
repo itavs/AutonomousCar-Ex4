@@ -2,7 +2,7 @@
 Real-time Autonomous Control of RC Cars
 
 ## Status and Source
-Tasks 1-6 are completed; tasks 7-11 are pending.
+Tasks 1-7 are completed; tasks 8-11 are pending.
 The official assignment is [I2SE_Exe4.docx.pdf](I2SE_Exe4.docx.pdf).
 
 ## Problem
@@ -77,9 +77,21 @@ and plays the saved result. It works with DonkeySim closed. Wheel and Speed are
 uncalibrated proposed requests; partial/invalid detections are explicitly marked.
 See [video instructions, timing results and detection limitations](docs/VIDEO_OVERLAY.md).
 
+## Run the Baseline Benchmark
+
+After the simulation/video setup above, run from the project root:
+
+```powershell
+& .\.venv\Scripts\python.exe -m evaluation
+```
+
+This runs three 60-second autonomous simulation trials and scores a frozen sample
+from all three local car videos. The terminal prints a local report path with
+source/reference/prediction views. See [tuning, metrics, measured baseline and limitations](docs/TRAINING_BENCHMARK.md).
+
 ## Open Technical Decisions
 The simulation infrastructure uses Python 3.12 and an adapted DonkeySim player.
 The simulation controller uses NumPy image thresholds and corridor following.
-Real-video robustness, physical command calibration, the training approach, and
+Parameter tuning and the two-domain benchmark are defined. Real-video robustness, physical command calibration and
 smartphone interface responsibilities remain open design decisions. The assignment does not prescribe
 their implementation.

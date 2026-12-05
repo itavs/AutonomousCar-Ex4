@@ -1,0 +1,132 @@
+{
+  "version": "task7-v1",
+  "frozen_on": "2026-12-05",
+  "baseline_profile": "baseline.json",
+  "sampling": "Nearest source presentation timestamp to each requested time, ties to earlier frame; no random frame split. Analyzer starts at video frame zero and processes every preceding frame causally.",
+  "reference_rows_px": [
+    648,
+    756,
+    864
+  ],
+  "reference_coordinates": "Original 1920x1080 pixels, zero-based pixel centers. Agent visual reference with algorithm overlay hidden; provisional, owner review required.",
+  "video_evaluation_windows": {
+    "A": [
+      [
+        11,
+        12
+      ],
+      [
+        25,
+        26
+      ]
+    ],
+    "B": [
+      [
+        7,
+        8
+      ],
+      [
+        13,
+        14
+      ]
+    ],
+    "C": [
+      [
+        5,
+        6
+      ],
+      [
+        20,
+        21
+      ]
+    ]
+  },
+  "evaluation_offsets_s": [
+    0,
+    0.4,
+    0.8
+  ],
+  "known_development_and_regression_windows": {
+    "A": [
+      [
+        0,
+        2
+      ],
+      [
+        6.5,
+        8.5
+      ],
+      [
+        16,
+        23
+      ]
+    ],
+    "B": [
+      [
+        0,
+        2
+      ],
+      [
+        3,
+        6.1
+      ],
+      [
+        10.5,
+        12.1
+      ],
+      [
+        18,
+        21
+      ]
+    ],
+    "C": [
+      [
+        0,
+        4.1
+      ],
+      [
+        15,
+        18.1
+      ],
+      [
+        24,
+        27.1
+      ]
+    ]
+  },
+  "development_reference_times_s": {
+    "A": [
+      6.75
+    ],
+    "B": [
+      11.5
+    ],
+    "C": [
+      3.0,
+      15.0
+    ]
+  },
+  "video_metrics": {
+    "normalization": "Absolute horizontal error divided by original image width 1920; report also percent image width.",
+    "missing_estimate_penalty_widths": 1.0,
+    "point_success_tolerance_widths": 0.05,
+    "boundary_hugging_fraction_of_half_width": 0.6,
+    "no_extrapolation": true,
+    "nearby_road": "Only flag adjacent-road selection when an independently marked adjacent interval contains the estimated point.",
+    "ambiguous": "No numeric error for null references. Separately count estimates on rows explicitly marked visually ambiguous; this is an annotation-relative flag, not proven physical unsafety."
+  },
+  "simulation": {
+    "duration_s": 60,
+    "repeats": 3,
+    "configuration": "simulation/config.json",
+    "reset": "New owned player process, normal braked reset and settling in simulation.runtime for every repeat.",
+    "lane_exit": "Vehicle transform center more than 67 texture pixels from the painted oval centerline at a logged sample. Consecutive outside samples form one event. No whole-car or between-sample compliance claim.",
+    "lap": "First crossing of each additional 360 degrees of forward unwrapped angular progress from reset phase: -(atan2(v-523,u-512) unwrapped minus initial)/(2*pi). Only completion timestamps <=60 s count in the window.",
+    "passing_check": "Independently require a completed first circuit strictly <60 s and all center samples through that circuit inside. This is a simulation proxy only."
+  },
+  "candidate_acceptance": {
+    "video": "Develop on development only. Prefer lower missing-penalized error by >=0.01 image widths, no lower point coverage or higher adjacent/unsupported flags; differences comparable with reference uncertainty are inconclusive. Freeze before evaluation.",
+    "simulation": "Same config/reset and three repeats. No increase in exits or early termination; compare minimum completed laps and mean lap time. Differences smaller than observed repeat range are inconclusive.",
+    "timing_project_gates": "For the demonstrated laptop: analysis p95 <=20 ms; live final server-delivery lag <=50 ms with all frames delivered. Separately report peak lag and export FPS. These are project gates, not lecturer thresholds."
+  }
+}

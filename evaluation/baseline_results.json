@@ -1,0 +1,1005 @@
+{
+  "protocol": "task7-v1",
+  "created_utc": "2026-12-05T13:43:44.800642+00:00",
+  "provenance": {
+    "head": "3eb01eaee724b24c03db4b1f81508c6d3eb27abd",
+    "dirty": true,
+    "python": "3.12.16",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "config": {
+      "profile": "task7-baseline-v1",
+      "behavior_source_commit": "3eb01eaee724b24c03db4b1f81508c6d3eb27abd",
+      "simulation": {
+        "steering_gain": 1.0,
+        "throttle_scale": 1.0,
+        "steering_current_weight": 0.65
+      },
+      "video": {
+        "max_paint_gap_px": 50,
+        "width_history_weight": 0.1,
+        "steering_tau_s": 0.08
+      }
+    },
+    "configuration_sha256": "c8db5356c0f2950ff94499a62a322507bf2ed15719715b123661bfc6582a855f",
+    "protocol_sha256": "952663235c5eda05f2878824e643f1e290f209b67d85332460203ced28c3ffbf",
+    "references_sha256": "8264385760fad0e1afbcdb298b7f1e9f9d7a0beae7cb94c9fbfc160ca977ce16",
+    "source_manifest": {
+      "baseline_commit": "3eb01eaee724b24c03db4b1f81508c6d3eb27abd",
+      "videos": {
+        "A": {
+          "path": "references/videos/2026110811243200.mp4",
+          "sha256": "1697a86b7acb09c7417c075497bc7af10d5147b3768f8cb4c5b1095456fca354"
+        },
+        "B": {
+          "path": "references/videos/2026110811251900.mp4",
+          "sha256": "dea2efe79ed6ac9db233a94496fc8bacfc22af11b7bd2f4b17a379c8b62d4506"
+        },
+        "C": {
+          "path": "references/videos/2026110811270800.mp4",
+          "sha256": "eef80f93f12e33ef03ab6ef2a7891c5e3d11d42ac1974f9181dfae718c79b5ac"
+        }
+      },
+      "configuration_sha256": "c8db5356c0f2950ff94499a62a322507bf2ed15719715b123661bfc6582a855f",
+      "protocol_sha256": "952663235c5eda05f2878824e643f1e290f209b67d85332460203ced28c3ffbf"
+    },
+    "code_sha256": {
+      "evaluation/__init__.py": "fd7ccfdc33f3fa1d2e63be37ddc6ce55485bc20c2ecb4d0ce4cffb367d99775f",
+      "evaluation/__main__.py": "c3f943dc79cd73f8c65ac592f98b1fe8dbce35785a4c34abb9b297bdac678edf",
+      "evaluation/metrics.py": "dbc90f5f81ebb4b0eb4045622c02ea4adc71e66999b36632989d9ea31a9edfc0",
+      "evaluation/prepare_references.py": "8ab607e18dcc40ddaa98163f013bb5e8b6ba764843406e08ed351ce85e9bc86f",
+      "evaluation/test_metrics.py": "dc1585905db1ddfd0580ecd9e89453ff064004f0f900d9a2ada034c0d59dadec",
+      "simulation/__init__.py": "e2d6e586fae71dea6122ffe24daec344f211432a454320cde73b3f7f0240ba08",
+      "simulation/autonomous.py": "5f0ef7a51dafa872e02a04848c8c53f1426a036d2c7328048a692ffff3d427cd",
+      "simulation/controller.py": "e8fe34e54e9c4b3e51f7d6de6d5dde02ea2b9fead785c84d44e4e59e646ded7d",
+      "simulation/evaluate.py": "221b9eda618daa5b1fce15a2ee36aa722f5f524433deb043c768455e9d67c416",
+      "simulation/prepare.py": "a82b513e872c07b1aa61e2243e5fddc778a85734599791a3ca4a88a9d6bceada",
+      "simulation/runtime.py": "16eb42a79cf28f1bf3f7eef34955863a3a7f886b279c277c77401703d26a87e7",
+      "simulation/smoke.py": "9124ac55d8d6c27704d44c9415ddda695cd5443c2c2fa440b0517d6d245ff914",
+      "simulation/test_controller.py": "9ff3286ded155303e30cd90a0fffb8085eb06c9963b3331d3cf3bd1fe3503254",
+      "simulation/track.py": "673958eb489e11818eea1b4f1ce090879a6e911d1f172bdc9b82fcc08f6c630f",
+      "video_overlay/__init__.py": "ca2f4af6587f0b87eeba86f46a308746bf93dfdeeccbe5f324c2247d16185dda",
+      "video_overlay/__main__.py": "7ecdaf16be0c16e97d71e8eeb176ff3644bcc142987ba33e0cdd43a9381196d4",
+      "video_overlay/analysis.py": "212a5ea7a951a589f08f198d4c6868d580315756f70085bfda3d8858e3d83131",
+      "video_overlay/io.py": "efa6752ae15cf0d01dbaad9b59d1f372f620c8c0705a531aaaff70e94d2207f7",
+      "video_overlay/play.py": "c9b13e97ef7d9bf33401015ddeb68e0170bf3d129408848b33cc250592bad10c",
+      "video_overlay/preview.py": "faf77dbdd48fdd43567063b5fcc8e379e8596cfdd0aef28b41e29d50a49238ca",
+      "video_overlay/render.py": "50f72316a334c5341198e86d56ef8fd0d6c1dbb90b83e688ce9b921aec3ba1e6",
+      "video_overlay/test_io.py": "097b0f03e507875f7c8155a7f4d806eac302f18c139de2e6ee4a04effc94fc7f",
+      "video_overlay/test_overlay.py": "9ad01a84ba42a238be0ed5b1f90751a82a2ec209ae8886e8ef9d4a74a9b87123"
+    },
+    "simulation_config_sha256": "6d9da695318dfa2995cb86de6ce6fdbb3a653fc556bc1592c4b04158dd307d62",
+    "simulation_reused": true
+  },
+  "simulation": [
+    {
+      "laps_in_60s": 3,
+      "center_compliant_laps_in_60s": 3,
+      "laps": [
+        {
+          "lap": 1,
+          "completed_s": 20.742227700015064,
+          "lap_time_s": 20.742227700015064,
+          "sampled_center_inside": true
+        },
+        {
+          "lap": 2,
+          "completed_s": 37.39173779997509,
+          "lap_time_s": 16.649510099960025,
+          "sampled_center_inside": true
+        },
+        {
+          "lap": 3,
+          "completed_s": 53.92817400000058,
+          "lap_time_s": 16.53643620002549,
+          "sampled_center_inside": true
+        }
+      ],
+      "strict_first_lap_under_60s": true,
+      "strict_first_lap_center_compliant": true,
+      "exit_events": 0,
+      "outside_samples": 0,
+      "window_samples": 1201,
+      "last_sample_s": 59.98711759998696,
+      "max_sample_interval_s": 0.1075579000171274,
+      "run": "simulation-1",
+      "duration_s": 60.03467720001936,
+      "complete_window": true,
+      "termination_reason": "time_limit",
+      "frames": 1201,
+      "processed_fps": 20.00510464974421,
+      "configuration_recorded": true,
+      "max_center_distance_texture_px": 36.78521935554169,
+      "native_cte_abs_max": 1.60780417919159
+    },
+    {
+      "laps_in_60s": 3,
+      "center_compliant_laps_in_60s": 3,
+      "laps": [
+        {
+          "lap": 1,
+          "completed_s": 20.742835999990348,
+          "lap_time_s": 20.742835999990348,
+          "sampled_center_inside": true
+        },
+        {
+          "lap": 2,
+          "completed_s": 37.292935199977364,
+          "lap_time_s": 16.550099199987017,
+          "sampled_center_inside": true
+        },
+        {
+          "lap": 3,
+          "completed_s": 53.908507799962536,
+          "lap_time_s": 16.61557259998517,
+          "sampled_center_inside": true
+        }
+      ],
+      "strict_first_lap_under_60s": true,
+      "strict_first_lap_center_compliant": true,
+      "exit_events": 0,
+      "outside_samples": 0,
+      "window_samples": 1195,
+      "last_sample_s": 59.99228559999028,
+      "max_sample_interval_s": 0.15218739997362718,
+      "run": "simulation-2",
+      "duration_s": 60.050457799981814,
+      "complete_window": true,
+      "termination_reason": "time_limit",
+      "frames": 1195,
+      "processed_fps": 19.899931553900025,
+      "configuration_recorded": true,
+      "max_center_distance_texture_px": 35.92028032778507,
+      "native_cte_abs_max": 1.58918702602386
+    },
+    {
+      "laps_in_60s": 3,
+      "center_compliant_laps_in_60s": 3,
+      "laps": [
+        {
+          "lap": 1,
+          "completed_s": 20.70419329998549,
+          "lap_time_s": 20.70419329998549,
+          "sampled_center_inside": true
+        },
+        {
+          "lap": 2,
+          "completed_s": 37.35290260001784,
+          "lap_time_s": 16.64870930003235,
+          "sampled_center_inside": true
+        },
+        {
+          "lap": 3,
+          "completed_s": 53.91566639998928,
+          "lap_time_s": 16.562763799971435,
+          "sampled_center_inside": true
+        }
+      ],
+      "strict_first_lap_under_60s": true,
+      "strict_first_lap_center_compliant": true,
+      "exit_events": 0,
+      "outside_samples": 0,
+      "window_samples": 1200,
+      "last_sample_s": 59.951812400016934,
+      "max_sample_interval_s": 0.09999020001851022,
+      "run": "simulation-3",
+      "duration_s": 60.0033843999845,
+      "complete_window": true,
+      "termination_reason": "time_limit",
+      "frames": 1200,
+      "processed_fps": 19.998871930302485,
+      "configuration_recorded": true,
+      "max_center_distance_texture_px": 36.487753486122706,
+      "native_cte_abs_max": 1.59850144386292
+    }
+  ],
+  "video": {
+    "development": {
+      "overall": {
+        "frames": 4,
+        "reference_frames": 3,
+        "estimated_reference_frames": 3,
+        "reference_points": 5,
+        "paired_points": 4,
+        "missing_points": 1,
+        "null_reference_points": 7,
+        "ambiguous_points": 1,
+        "outside_view_points": 6,
+        "good_points": 4,
+        "false_invalid_frames": 0,
+        "adjacent_road_points": 0,
+        "unsupported_line_points": 1,
+        "outside_corridor_points": 0,
+        "boundary_hugging_points": 0,
+        "status_counts": {
+          "VALID": 0,
+          "PARTIAL": 4,
+          "INVALID": 0
+        },
+        "frame_coverage": 1.0,
+        "point_coverage": 0.8,
+        "paired_mae_widths": 0.00985396973786609,
+        "missing_penalized_mae_widths": 0.20788317579029286,
+        "good_point_fraction": 0.8
+      },
+      "by_video": {
+        "A": {
+          "frames": 1,
+          "reference_frames": 1,
+          "estimated_reference_frames": 1,
+          "reference_points": 1,
+          "paired_points": 1,
+          "missing_points": 0,
+          "null_reference_points": 2,
+          "ambiguous_points": 0,
+          "outside_view_points": 2,
+          "good_points": 1,
+          "false_invalid_frames": 0,
+          "adjacent_road_points": 0,
+          "unsupported_line_points": 0,
+          "outside_corridor_points": 0,
+          "boundary_hugging_points": 0,
+          "status_counts": {
+            "VALID": 0,
+            "PARTIAL": 1,
+            "INVALID": 0
+          },
+          "frame_coverage": 1.0,
+          "point_coverage": 1.0,
+          "paired_mae_widths": 0.0030093091893681036,
+          "missing_penalized_mae_widths": 0.0030093091893681036,
+          "good_point_fraction": 1.0
+        },
+        "B": {
+          "frames": 1,
+          "reference_frames": 1,
+          "estimated_reference_frames": 1,
+          "reference_points": 1,
+          "paired_points": 0,
+          "missing_points": 1,
+          "null_reference_points": 2,
+          "ambiguous_points": 0,
+          "outside_view_points": 2,
+          "good_points": 0,
+          "false_invalid_frames": 0,
+          "adjacent_road_points": 0,
+          "unsupported_line_points": 0,
+          "outside_corridor_points": 0,
+          "boundary_hugging_points": 0,
+          "status_counts": {
+            "VALID": 0,
+            "PARTIAL": 1,
+            "INVALID": 0
+          },
+          "frame_coverage": 1.0,
+          "point_coverage": 0.0,
+          "paired_mae_widths": null,
+          "missing_penalized_mae_widths": 1.0,
+          "good_point_fraction": 0.0
+        },
+        "C": {
+          "frames": 2,
+          "reference_frames": 1,
+          "estimated_reference_frames": 1,
+          "reference_points": 3,
+          "paired_points": 3,
+          "missing_points": 0,
+          "null_reference_points": 3,
+          "ambiguous_points": 1,
+          "outside_view_points": 2,
+          "good_points": 3,
+          "false_invalid_frames": 0,
+          "adjacent_road_points": 0,
+          "unsupported_line_points": 1,
+          "outside_corridor_points": 0,
+          "boundary_hugging_points": 0,
+          "status_counts": {
+            "VALID": 0,
+            "PARTIAL": 2,
+            "INVALID": 0
+          },
+          "frame_coverage": 1.0,
+          "point_coverage": 1.0,
+          "paired_mae_widths": 0.012135523254032084,
+          "missing_penalized_mae_widths": 0.012135523254032084,
+          "good_point_fraction": 1.0
+        }
+      },
+      "by_status": {
+        "VALID": {
+          "frames": 0,
+          "reference_frames": 0,
+          "estimated_reference_frames": 0,
+          "reference_points": 0,
+          "paired_points": 0,
+          "missing_points": 0,
+          "null_reference_points": 0,
+          "ambiguous_points": 0,
+          "outside_view_points": 0,
+          "good_points": 0,
+          "false_invalid_frames": 0,
+          "adjacent_road_points": 0,
+          "unsupported_line_points": 0,
+          "outside_corridor_points": 0,
+          "boundary_hugging_points": 0,
+          "status_counts": {
+            "VALID": 0,
+            "PARTIAL": 0,
+            "INVALID": 0
+          },
+          "frame_coverage": null,
+          "point_coverage": null,
+          "paired_mae_widths": null,
+          "missing_penalized_mae_widths": null,
+          "good_point_fraction": null
+        },
+        "PARTIAL": {
+          "frames": 4,
+          "reference_frames": 3,
+          "estimated_reference_frames": 3,
+          "reference_points": 5,
+          "paired_points": 4,
+          "missing_points": 1,
+          "null_reference_points": 7,
+          "ambiguous_points": 1,
+          "outside_view_points": 6,
+          "good_points": 4,
+          "false_invalid_frames": 0,
+          "adjacent_road_points": 0,
+          "unsupported_line_points": 1,
+          "outside_corridor_points": 0,
+          "boundary_hugging_points": 0,
+          "status_counts": {
+            "VALID": 0,
+            "PARTIAL": 4,
+            "INVALID": 0
+          },
+          "frame_coverage": 1.0,
+          "point_coverage": 0.8,
+          "paired_mae_widths": 0.00985396973786609,
+          "missing_penalized_mae_widths": 0.20788317579029286,
+          "good_point_fraction": 0.8
+        },
+        "INVALID": {
+          "frames": 0,
+          "reference_frames": 0,
+          "estimated_reference_frames": 0,
+          "reference_points": 0,
+          "paired_points": 0,
+          "missing_points": 0,
+          "null_reference_points": 0,
+          "ambiguous_points": 0,
+          "outside_view_points": 0,
+          "good_points": 0,
+          "false_invalid_frames": 0,
+          "adjacent_road_points": 0,
+          "unsupported_line_points": 0,
+          "outside_corridor_points": 0,
+          "boundary_hugging_points": 0,
+          "status_counts": {
+            "VALID": 0,
+            "PARTIAL": 0,
+            "INVALID": 0
+          },
+          "frame_coverage": null,
+          "point_coverage": null,
+          "paired_mae_widths": null,
+          "missing_penalized_mae_widths": null,
+          "good_point_fraction": null
+        }
+      }
+    },
+    "evaluation": {
+      "overall": {
+        "frames": 18,
+        "reference_frames": 10,
+        "estimated_reference_frames": 9,
+        "reference_points": 13,
+        "paired_points": 11,
+        "missing_points": 2,
+        "null_reference_points": 41,
+        "ambiguous_points": 5,
+        "outside_view_points": 36,
+        "good_points": 8,
+        "false_invalid_frames": 1,
+        "adjacent_road_points": 1,
+        "unsupported_line_points": 2,
+        "outside_corridor_points": 1,
+        "boundary_hugging_points": 2,
+        "status_counts": {
+          "VALID": 0,
+          "PARTIAL": 14,
+          "INVALID": 4
+        },
+        "frame_coverage": 0.9,
+        "point_coverage": 0.8461538461538461,
+        "paired_mae_widths": 0.06203593490830743,
+        "missing_penalized_mae_widths": 0.20633809876856782,
+        "good_point_fraction": 0.6153846153846154
+      },
+      "by_video": {
+        "A": {
+          "frames": 6,
+          "reference_frames": 4,
+          "estimated_reference_frames": 4,
+          "reference_points": 6,
+          "paired_points": 5,
+          "missing_points": 1,
+          "null_reference_points": 12,
+          "ambiguous_points": 2,
+          "outside_view_points": 10,
+          "good_points": 3,
+          "false_invalid_frames": 0,
+          "adjacent_road_points": 0,
+          "unsupported_line_points": 1,
+          "outside_corridor_points": 0,
+          "boundary_hugging_points": 1,
+          "status_counts": {
+            "VALID": 0,
+            "PARTIAL": 6,
+            "INVALID": 0
+          },
+          "frame_coverage": 1.0,
+          "point_coverage": 0.8333333333333334,
+          "paired_mae_widths": 0.0697839275439964,
+          "missing_penalized_mae_widths": 0.22481993961999702,
+          "good_point_fraction": 0.5
+        },
+        "B": {
+          "frames": 6,
+          "reference_frames": 4,
+          "estimated_reference_frames": 4,
+          "reference_points": 5,
+          "paired_points": 5,
+          "missing_points": 0,
+          "null_reference_points": 13,
+          "ambiguous_points": 1,
+          "outside_view_points": 12,
+          "good_points": 4,
+          "false_invalid_frames": 0,
+          "adjacent_road_points": 0,
+          "unsupported_line_points": 0,
+          "outside_corridor_points": 1,
+          "boundary_hugging_points": 1,
+          "status_counts": {
+            "VALID": 0,
+            "PARTIAL": 5,
+            "INVALID": 1
+          },
+          "frame_coverage": 1.0,
+          "point_coverage": 1.0,
+          "paired_mae_widths": 0.060751471462224295,
+          "missing_penalized_mae_widths": 0.060751471462224295,
+          "good_point_fraction": 0.8
+        },
+        "C": {
+          "frames": 6,
+          "reference_frames": 2,
+          "estimated_reference_frames": 1,
+          "reference_points": 2,
+          "paired_points": 1,
+          "missing_points": 1,
+          "null_reference_points": 16,
+          "ambiguous_points": 2,
+          "outside_view_points": 14,
+          "good_points": 1,
+          "false_invalid_frames": 1,
+          "adjacent_road_points": 1,
+          "unsupported_line_points": 1,
+          "outside_corridor_points": 0,
+          "boundary_hugging_points": 0,
+          "status_counts": {
+            "VALID": 0,
+            "PARTIAL": 3,
+            "INVALID": 3
+          },
+          "frame_coverage": 0.5,
+          "point_coverage": 0.5,
+          "paired_mae_widths": 0.02971828896027825,
+          "missing_penalized_mae_widths": 0.5148591444801391,
+          "good_point_fraction": 0.5
+        }
+      },
+      "by_status": {
+        "VALID": {
+          "frames": 0,
+          "reference_frames": 0,
+          "estimated_reference_frames": 0,
+          "reference_points": 0,
+          "paired_points": 0,
+          "missing_points": 0,
+          "null_reference_points": 0,
+          "ambiguous_points": 0,
+          "outside_view_points": 0,
+          "good_points": 0,
+          "false_invalid_frames": 0,
+          "adjacent_road_points": 0,
+          "unsupported_line_points": 0,
+          "outside_corridor_points": 0,
+          "boundary_hugging_points": 0,
+          "status_counts": {
+            "VALID": 0,
+            "PARTIAL": 0,
+            "INVALID": 0
+          },
+          "frame_coverage": null,
+          "point_coverage": null,
+          "paired_mae_widths": null,
+          "missing_penalized_mae_widths": null,
+          "good_point_fraction": null
+        },
+        "PARTIAL": {
+          "frames": 14,
+          "reference_frames": 9,
+          "estimated_reference_frames": 9,
+          "reference_points": 12,
+          "paired_points": 11,
+          "missing_points": 1,
+          "null_reference_points": 30,
+          "ambiguous_points": 3,
+          "outside_view_points": 27,
+          "good_points": 8,
+          "false_invalid_frames": 0,
+          "adjacent_road_points": 1,
+          "unsupported_line_points": 2,
+          "outside_corridor_points": 1,
+          "boundary_hugging_points": 2,
+          "status_counts": {
+            "VALID": 0,
+            "PARTIAL": 14,
+            "INVALID": 0
+          },
+          "frame_coverage": 1.0,
+          "point_coverage": 0.9166666666666666,
+          "paired_mae_widths": 0.06203593490830743,
+          "missing_penalized_mae_widths": 0.1401996069992818,
+          "good_point_fraction": 0.6666666666666666
+        },
+        "INVALID": {
+          "frames": 4,
+          "reference_frames": 1,
+          "estimated_reference_frames": 0,
+          "reference_points": 1,
+          "paired_points": 0,
+          "missing_points": 1,
+          "null_reference_points": 11,
+          "ambiguous_points": 2,
+          "outside_view_points": 9,
+          "good_points": 0,
+          "false_invalid_frames": 1,
+          "adjacent_road_points": 0,
+          "unsupported_line_points": 0,
+          "outside_corridor_points": 0,
+          "boundary_hugging_points": 0,
+          "status_counts": {
+            "VALID": 0,
+            "PARTIAL": 0,
+            "INVALID": 4
+          },
+          "frame_coverage": 0.0,
+          "point_coverage": 0.0,
+          "paired_mae_widths": null,
+          "missing_penalized_mae_widths": 1.0,
+          "good_point_fraction": 0.0
+        }
+      }
+    }
+  },
+  "timing": {
+    "causal_prefix_frames_by_video": {
+      "A": 646,
+      "B": 346,
+      "C": 521
+    },
+    "analysis_frames": 1513,
+    "analysis_median_ms": 9.626500017475337,
+    "analysis_p95_ms": 18.941679981071477,
+    "scope": "LaneAnalyzer.update only, after RGB320x180 conversion; offline unpaced scoring, not live-display proof."
+  },
+  "command_descriptions": {
+    "A": {
+      "frames_in_evaluation_windows": 45,
+      "wheel_available_frames": 45,
+      "near_saturated_wheel_frames": 2,
+      "consecutive_valid_wheel_pairs": 43,
+      "max_consecutive_wheel_change_percentage_points": 43.00529338250038,
+      "speed_range_percent": [
+        25.0,
+        25.0
+      ],
+      "scope": "Descriptive requests only; no synchronized physical driver-command ground truth."
+    },
+    "B": {
+      "frames_in_evaluation_windows": 45,
+      "wheel_available_frames": 34,
+      "near_saturated_wheel_frames": 6,
+      "consecutive_valid_wheel_pairs": 31,
+      "max_consecutive_wheel_change_percentage_points": 25.034372709465842,
+      "speed_range_percent": [
+        0.0,
+        25.0
+      ],
+      "scope": "Descriptive requests only; no synchronized physical driver-command ground truth."
+    },
+    "C": {
+      "frames_in_evaluation_windows": 45,
+      "wheel_available_frames": 27,
+      "near_saturated_wheel_frames": 0,
+      "consecutive_valid_wheel_pairs": 20,
+      "max_consecutive_wheel_change_percentage_points": 30.96703580380113,
+      "speed_range_percent": [
+        0.0,
+        25.0
+      ],
+      "scope": "Descriptive requests only; no synchronized physical driver-command ground truth."
+    }
+  },
+  "samples": [
+    {
+      "id": "A-development-06.75",
+      "video": "A",
+      "split": "development",
+      "frame": 169,
+      "pts": 4045,
+      "time_s": 6.741666666666666,
+      "status": "PARTIAL"
+    },
+    {
+      "id": "A-evaluation-11.00",
+      "video": "A",
+      "split": "evaluation",
+      "frame": 275,
+      "pts": 6605,
+      "time_s": 11.008333333333333,
+      "status": "PARTIAL"
+    },
+    {
+      "id": "A-evaluation-11.40",
+      "video": "A",
+      "split": "evaluation",
+      "frame": 285,
+      "pts": 6841,
+      "time_s": 11.401666666666667,
+      "status": "PARTIAL"
+    },
+    {
+      "id": "A-evaluation-11.80",
+      "video": "A",
+      "split": "evaluation",
+      "frame": 295,
+      "pts": 7088,
+      "time_s": 11.813333333333333,
+      "status": "PARTIAL"
+    },
+    {
+      "id": "A-evaluation-25.00",
+      "video": "A",
+      "split": "evaluation",
+      "frame": 625,
+      "pts": 14999,
+      "time_s": 24.998333333333335,
+      "status": "PARTIAL"
+    },
+    {
+      "id": "A-evaluation-25.40",
+      "video": "A",
+      "split": "evaluation",
+      "frame": 634,
+      "pts": 15202,
+      "time_s": 25.336666666666666,
+      "status": "PARTIAL"
+    },
+    {
+      "id": "A-evaluation-25.80",
+      "video": "A",
+      "split": "evaluation",
+      "frame": 645,
+      "pts": 15479,
+      "time_s": 25.798333333333332,
+      "status": "PARTIAL"
+    },
+    {
+      "id": "B-evaluation-07.00",
+      "video": "B",
+      "split": "evaluation",
+      "frame": 175,
+      "pts": 4197,
+      "time_s": 6.995,
+      "status": "PARTIAL"
+    },
+    {
+      "id": "B-evaluation-07.40",
+      "video": "B",
+      "split": "evaluation",
+      "frame": 185,
+      "pts": 4437,
+      "time_s": 7.395,
+      "status": "PARTIAL"
+    },
+    {
+      "id": "B-evaluation-07.80",
+      "video": "B",
+      "split": "evaluation",
+      "frame": 195,
+      "pts": 4678,
+      "time_s": 7.796666666666667,
+      "status": "INVALID"
+    },
+    {
+      "id": "B-development-11.50",
+      "video": "B",
+      "split": "development",
+      "frame": 287,
+      "pts": 6902,
+      "time_s": 11.503333333333334,
+      "status": "PARTIAL"
+    },
+    {
+      "id": "B-evaluation-13.00",
+      "video": "B",
+      "split": "evaluation",
+      "frame": 325,
+      "pts": 7798,
+      "time_s": 12.996666666666666,
+      "status": "PARTIAL"
+    },
+    {
+      "id": "B-evaluation-13.40",
+      "video": "B",
+      "split": "evaluation",
+      "frame": 335,
+      "pts": 8039,
+      "time_s": 13.398333333333333,
+      "status": "PARTIAL"
+    },
+    {
+      "id": "B-evaluation-13.80",
+      "video": "B",
+      "split": "evaluation",
+      "frame": 345,
+      "pts": 8278,
+      "time_s": 13.796666666666667,
+      "status": "PARTIAL"
+    },
+    {
+      "id": "C-development-03.00",
+      "video": "C",
+      "split": "development",
+      "frame": 75,
+      "pts": 1800,
+      "time_s": 3.0,
+      "status": "PARTIAL"
+    },
+    {
+      "id": "C-evaluation-05.00",
+      "video": "C",
+      "split": "evaluation",
+      "frame": 125,
+      "pts": 3002,
+      "time_s": 5.003333333333333,
+      "status": "INVALID"
+    },
+    {
+      "id": "C-evaluation-05.40",
+      "video": "C",
+      "split": "evaluation",
+      "frame": 135,
+      "pts": 3238,
+      "time_s": 5.3966666666666665,
+      "status": "PARTIAL"
+    },
+    {
+      "id": "C-evaluation-05.80",
+      "video": "C",
+      "split": "evaluation",
+      "frame": 145,
+      "pts": 3489,
+      "time_s": 5.815,
+      "status": "INVALID"
+    },
+    {
+      "id": "C-development-15.00",
+      "video": "C",
+      "split": "development",
+      "frame": 375,
+      "pts": 9006,
+      "time_s": 15.01,
+      "status": "PARTIAL"
+    },
+    {
+      "id": "C-evaluation-20.00",
+      "video": "C",
+      "split": "evaluation",
+      "frame": 500,
+      "pts": 11999,
+      "time_s": 19.998333333333335,
+      "status": "PARTIAL"
+    },
+    {
+      "id": "C-evaluation-20.40",
+      "video": "C",
+      "split": "evaluation",
+      "frame": 510,
+      "pts": 12240,
+      "time_s": 20.4,
+      "status": "INVALID"
+    },
+    {
+      "id": "C-evaluation-20.80",
+      "video": "C",
+      "split": "evaluation",
+      "frame": 520,
+      "pts": 12477,
+      "time_s": 20.795,
+      "status": "PARTIAL"
+    }
+  ],
+  "comparison": {
+    "video": {
+      "development": {
+        "penalized_error_improvement_widths": 0.0,
+        "point_coverage_change": 0.0,
+        "adjacent_flags_change": 0,
+        "unsupported_flags_change": 0,
+        "numeric_project_gate_met": false
+      },
+      "evaluation": {
+        "penalized_error_improvement_widths": 0.0,
+        "point_coverage_change": 0.0,
+        "adjacent_flags_change": 0,
+        "unsupported_flags_change": 0,
+        "numeric_project_gate_met": false
+      }
+    },
+    "simulation_current": {
+      "repeats": 3,
+      "min_center_compliant_laps": 3,
+      "exit_events": 0,
+      "incomplete_windows": 0,
+      "mean_lap_time_s": 17.972483133328044,
+      "run_mean_lap_time_range_s": 0.006555400012683066
+    },
+    "simulation_reference": {
+      "repeats": 3,
+      "min_center_compliant_laps": 3,
+      "exit_events": 0,
+      "incomplete_windows": 0,
+      "mean_lap_time_s": 17.972483133328044,
+      "run_mean_lap_time_range_s": 0.006555400012683066
+    },
+    "interpretation": "Positive video improvement is better; retain coverage and semantic checks. Never prefer simulator timing differences smaller than repeat variation. Numeric gates alone do not validate provisional annotations."
+  },
+  "pilot_simulation": [
+    {
+      "laps_in_60s": 3,
+      "center_compliant_laps_in_60s": 3,
+      "laps": [
+        {
+          "lap": 1,
+          "completed_s": 20.808158100000583,
+          "lap_time_s": 20.808158100000583,
+          "sampled_center_inside": true
+        },
+        {
+          "lap": 2,
+          "completed_s": 37.36635730002308,
+          "lap_time_s": 16.5581992000225,
+          "sampled_center_inside": true
+        },
+        {
+          "lap": 3,
+          "completed_s": 53.95778210001299,
+          "lap_time_s": 16.59142479998991,
+          "sampled_center_inside": true
+        }
+      ],
+      "strict_first_lap_under_60s": true,
+      "strict_first_lap_center_compliant": true,
+      "exit_events": 0,
+      "outside_samples": 0,
+      "window_samples": 1190,
+      "last_sample_s": 59.95702590001747,
+      "max_sample_interval_s": 0.1524351999978535,
+      "run": "task7-baseline-sim-1",
+      "duration_s": 60.01043199998094,
+      "complete_window": true,
+      "termination_reason": "time_limit",
+      "frames": 1190,
+      "processed_fps": 19.829885577233938,
+      "configuration_recorded": false,
+      "max_center_distance_texture_px": 36.008975653954785,
+      "native_cte_abs_max": 1.58996379375458
+    },
+    {
+      "laps_in_60s": 3,
+      "center_compliant_laps_in_60s": 3,
+      "laps": [
+        {
+          "lap": 1,
+          "completed_s": 20.697129599982873,
+          "lap_time_s": 20.697129599982873,
+          "sampled_center_inside": true
+        },
+        {
+          "lap": 2,
+          "completed_s": 37.3423745999462,
+          "lap_time_s": 16.645244999963325,
+          "sampled_center_inside": true
+        },
+        {
+          "lap": 3,
+          "completed_s": 53.89602739998372,
+          "lap_time_s": 16.553652800037526,
+          "sampled_center_inside": true
+        }
+      ],
+      "strict_first_lap_under_60s": true,
+      "strict_first_lap_center_compliant": true,
+      "exit_events": 0,
+      "outside_samples": 0,
+      "window_samples": 1201,
+      "last_sample_s": 59.98651019996032,
+      "max_sample_interval_s": 0.07358580001164228,
+      "run": "task7-baseline-sim-2",
+      "duration_s": 60.03369949996704,
+      "complete_window": true,
+      "termination_reason": "time_limit",
+      "frames": 1201,
+      "processed_fps": 20.00543044995352,
+      "configuration_recorded": false,
+      "max_center_distance_texture_px": 36.43503145494119,
+      "native_cte_abs_max": 1.61619937419891
+    },
+    {
+      "laps_in_60s": 3,
+      "center_compliant_laps_in_60s": 3,
+      "laps": [
+        {
+          "lap": 1,
+          "completed_s": 20.6985396000091,
+          "lap_time_s": 20.6985396000091,
+          "sampled_center_inside": true
+        },
+        {
+          "lap": 2,
+          "completed_s": 37.3484684000141,
+          "lap_time_s": 16.649928800005,
+          "sampled_center_inside": true
+        },
+        {
+          "lap": 3,
+          "completed_s": 53.90429159998894,
+          "lap_time_s": 16.55582319997484,
+          "sampled_center_inside": true
+        }
+      ],
+      "strict_first_lap_under_60s": true,
+      "strict_first_lap_center_compliant": true,
+      "exit_events": 0,
+      "outside_samples": 0,
+      "window_samples": 1195,
+      "last_sample_s": 59.95030130003579,
+      "max_sample_interval_s": 0.1479372000321746,
+      "run": "task7-baseline-sim-3",
+      "duration_s": 60.00909350003349,
+      "complete_window": true,
+      "termination_reason": "time_limit",
+      "frames": 1195,
+      "processed_fps": 19.91364858726508,
+      "configuration_recorded": false,
+      "max_center_distance_texture_px": 36.092944193484435,
+      "native_cte_abs_max": 1.58871340751648
+    }
+  ],
+  "evidence_note": "Three formal baseline trials from the complete entry-point run plus three earlier pilot trials, all real local runs. Final scoring reuses the formal logs and independently replays the video prefixes. Numeric summaries only; all images and per-frame run artifacts remain local.",
+  "initial_full_entry_timing": {
+    "causal_prefix_frames_by_video": {
+      "A": 646,
+      "B": 346,
+      "C": 521
+    },
+    "analysis_frames": 1513,
+    "analysis_median_ms": 9.678500005975366,
+    "analysis_p95_ms": 14.826200006064028,
+    "scope": "LaneAnalyzer.update only, after RGB320x180 conversion; offline unpaced scoring, not live-display proof."
+  }
+}

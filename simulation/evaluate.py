@@ -10,10 +10,8 @@ from PIL import ImageDraw
 from .track import make_texture
 
 
-def evaluate(records, output):
+def center_observations(records):
     """Map logged vehicle centers to the pinned player's mat, not its native CTE."""
-    if not records:
-        return {}
     # Inspected v25.10.06 Waveshare assets: Unity Plane spans 10 x 10,
     # local scale (.3, 1, .2), parent scale 11, zero ground translation.
     # Plane UV: +x -> u=0, +z -> v=0; PIL uses top-left origin.
@@ -31,6 +29,14 @@ def evaluate(records, output):
     inside = distances <= 67  # half of the 134-pixel painted asphalt stroke
     phase = np.unwrap(np.arctan2(uv[:, 1]-523, uv[:, 0]-512))
     progress = -(phase-phase[0])/(2*np.pi)
+    return uv, distances, inside, progress
+
+
+def evaluate(records, output):
+    """Map logged vehicle centers to the pinned player's mat, not its native CTE."""
+    if not records:
+        return {}
+    uv, distances, inside, progress = center_observations(records)
     completions = []
     for lap in range(1, int(max(progress))+1):
         index = int(np.flatnonzero(progress >= lap)[0])

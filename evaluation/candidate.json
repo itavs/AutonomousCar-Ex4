@@ -1,0 +1,6 @@
+{
+  "profile": "task7-development-width-002",
+  "behavior_source_commit": "3eb01eaee724b24c03db4b1f81508c6d3eb27abd",
+  "simulation": {"steering_gain": 1.0, "throttle_scale": 1.0, "steering_current_weight": 0.65},
+  "video": {"max_paint_gap_px": 50, "width_history_weight": 0.02, "steering_tau_s": 0.08}
+}

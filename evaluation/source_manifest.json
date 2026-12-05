@@ -1,0 +1,19 @@
+{
+  "baseline_commit": "3eb01eaee724b24c03db4b1f81508c6d3eb27abd",
+  "videos": {
+    "A": {
+      "path": "references/videos/2026110811243200.mp4",
+      "sha256": "1697a86b7acb09c7417c075497bc7af10d5147b3768f8cb4c5b1095456fca354"
+    },
+    "B": {
+      "path": "references/videos/2026110811251900.mp4",
+      "sha256": "dea2efe79ed6ac9db233a94496fc8bacfc22af11b7bd2f4b17a379c8b62d4506"
+    },
+    "C": {
+      "path": "references/videos/2026110811270800.mp4",
+      "sha256": "eef80f93f12e33ef03ab6ef2a7891c5e3d11d42ac1974f9181dfae718c79b5ac"
+    }
+  },
+  "configuration_sha256": "c8db5356c0f2950ff94499a62a322507bf2ed15719715b123661bfc6582a855f",
+  "protocol_sha256": "952663235c5eda05f2878824e643f1e290f209b67d85332460203ced28c3ffbf"
+}

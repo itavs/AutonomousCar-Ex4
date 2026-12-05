@@ -18,12 +18,12 @@ from .preview import Preview
 from .render import overlay
 
 
-def process(source, output, show=False, encode=True):
+def process(source, output, show=False, encode=True, profile=None):
     output.mkdir(parents=True, exist_ok=True)
     target, partial = output/'overlay.mp4', output/'overlay.partial.mp4'
     if target.exists() or partial.exists() or (output/'decisions.jsonl').exists():
         raise FileExistsError('Choose a new --output directory; existing runs are protected.')
-    analyzer, expected, rows = LaneAnalyzer(), [], []
+    analyzer, expected, rows = LaneAnalyzer((profile or {}).get('video')), [], []
     writer, preview = None, None
     try:
         if show:
@@ -81,7 +81,7 @@ def process(source, output, show=False, encode=True):
         analysis_ms = np.array([row['analysis_s']*1000 for row in rows])
         active = sum(row['pipeline_active_s'] for row in rows)
         lags = [row['preview']['lag_s'] for row in rows] if preview else []
-        summary = {'source': source.name, 'mode': 'source-paced live analysis (no video encoding)' if show else 'unpaced export',
+        summary = {'source': source.name, 'profile': profile, 'mode': 'source-paced live analysis (no video encoding)' if show else 'unpaced export',
                    'python': platform.python_version(), 'platform': platform.platform(), 'av': av.__version__,
                    'validation': validation, 'frames': len(rows), 'pipeline_wall_s': pipeline_wall,
                    'pipeline_wall_fps': len(rows)/pipeline_wall, 'active_pipeline_fps': len(rows)/active,
@@ -121,17 +121,19 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('source', type=Path)
     parser.add_argument('--output', type=Path)
+    parser.add_argument('--config', type=Path, help='Optional frozen benchmark/tuning JSON profile.')
     parser.add_argument('--show', action='store_true', help='Analyze now at source timing in a local browser preview.')
     parser.add_argument('--live-only', action='store_true', help='Live measurement only; no encoded video.')
     args = parser.parse_args()
     output = args.output or Path('runs/video-overlay')/args.source.stem/time.strftime('%Y%m%d-%H%M%S')
     try:
+        profile = json.loads(args.config.read_text()) if args.config else None
         if args.show or args.live_only:
             print('Phase 1: live source-paced processing; encoding is measured separately.',flush=True)
-            process(args.source, output/'live', show=True, encode=False)
+            process(args.source, output/'live', show=True, encode=False, profile=profile)
         if not args.live_only:
             print('Exporting and validating the full-resolution overlay...',flush=True)
-            process(args.source, output)
+            process(args.source, output, profile=profile)
             if args.show:
                 from .play import play_file
                 play_file(output/'overlay.mp4')

@@ -64,7 +64,9 @@ def run(args):
         raise FileExistsError('Output already contains a run. Choose a new --output directory.')
     for name in ['raw', 'overlay']:
         (output/name).mkdir(parents=True, exist_ok=True)
-    controller = ImageController()
+    profile = json.loads(args.config.read_text()) if getattr(args, 'config', None) else {}
+    simulation_configuration = json.loads((ROOT/'simulation/config.json').read_text())
+    controller = ImageController(profile.get('simulation'))
     records, processing = [], []
     reason = 'time_limit'
     start = None
@@ -120,6 +122,8 @@ def run(args):
                'termination_reason': reason,
                'injected_blank_after_s': args.blank_after,
                'python': platform.python_version(), 'platform': platform.platform(),
+               'profile': profile,
+               'simulation_configuration': simulation_configuration,
                'controller_inputs': 'RGB images only; telemetry is logged separately for evaluation'}
     summary['center_assessment'] = evaluate(records, output)
     (output/'summary.json').write_text(json.dumps(summary, indent=2), encoding='utf-8')
@@ -137,5 +141,6 @@ if __name__ == '__main__':
                         default=ROOT/'runs'/('autonomous-'+time.strftime('%Y%m%d-%H%M%S')))
     parser.add_argument('--seconds', type=float, default=60.)
     parser.add_argument('--show', action='store_true')
+    parser.add_argument('--config', type=Path, help='Optional task-7 parameter profile; defaults preserve task-5 behavior.')
     parser.add_argument('--blank-after', type=float, help='Diagnostic camera-loss injection, not normal driving.')
     run(parser.parse_args())

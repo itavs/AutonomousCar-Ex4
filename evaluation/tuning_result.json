@@ -1,0 +1,90 @@
+{
+  "decision": "Retain baseline; candidate not promoted. Frozen before evaluation scoring.",
+  "change": "video.width_history_weight 0.10 -> 0.02 only",
+  "baseline": {
+    "frames": 4,
+    "reference_frames": 3,
+    "estimated_reference_frames": 3,
+    "reference_points": 5,
+    "paired_points": 4,
+    "missing_points": 1,
+    "null_reference_points": 7,
+    "ambiguous_points": 1,
+    "outside_view_points": 6,
+    "good_points": 4,
+    "false_invalid_frames": 0,
+    "adjacent_road_points": 0,
+    "unsupported_line_points": 1,
+    "outside_corridor_points": 0,
+    "boundary_hugging_points": 0,
+    "status_counts": {
+      "VALID": 0,
+      "PARTIAL": 4,
+      "INVALID": 0
+    },
+    "frame_coverage": 1.0,
+    "point_coverage": 0.8,
+    "paired_mae_widths": 0.00985396973786609,
+    "missing_penalized_mae_widths": 0.20788317579029286,
+    "good_point_fraction": 0.8
+  },
+  "candidate": {
+    "frames": 4,
+    "reference_frames": 3,
+    "estimated_reference_frames": 3,
+    "reference_points": 5,
+    "paired_points": 4,
+    "missing_points": 1,
+    "null_reference_points": 7,
+    "ambiguous_points": 1,
+    "outside_view_points": 6,
+    "good_points": 4,
+    "false_invalid_frames": 0,
+    "adjacent_road_points": 0,
+    "unsupported_line_points": 1,
+    "outside_corridor_points": 0,
+    "boundary_hugging_points": 0,
+    "status_counts": {
+      "VALID": 0,
+      "PARTIAL": 4,
+      "INVALID": 0
+    },
+    "frame_coverage": 1.0,
+    "point_coverage": 0.8,
+    "paired_mae_widths": 0.009461324900017906,
+    "missing_penalized_mae_widths": 0.20756905992001431,
+    "good_point_fraction": 0.8
+  },
+  "penalized_improvement_widths": 0.00031411587027854737,
+  "minimum_required_improvement_widths": 0.01,
+  "reason": "Improvement is below the predefined 0.01-width gate and far smaller than provisional annotation uncertainty. No candidate evaluation-set comparison was performed.",
+  "baseline_profile": {
+    "profile": "task7-baseline-v1",
+    "behavior_source_commit": "3eb01eaee724b24c03db4b1f81508c6d3eb27abd",
+    "simulation": {
+      "steering_gain": 1.0,
+      "throttle_scale": 1.0,
+      "steering_current_weight": 0.65
+    },
+    "video": {
+      "max_paint_gap_px": 50,
+      "width_history_weight": 0.1,
+      "steering_tau_s": 0.08
+    }
+  },
+  "candidate_profile": {
+    "profile": "task7-development-width-002",
+    "behavior_source_commit": "3eb01eaee724b24c03db4b1f81508c6d3eb27abd",
+    "simulation": {
+      "steering_gain": 1.0,
+      "throttle_scale": 1.0,
+      "steering_current_weight": 0.65
+    },
+    "video": {
+      "max_paint_gap_px": 50,
+      "width_history_weight": 0.02,
+      "steering_tau_s": 0.08
+    }
+  },
+  "references_sha256": "8264385760fad0e1afbcdb298b7f1e9f9d7a0beae7cb94c9fbfc160ca977ce16"
+}

@@ -29,7 +29,11 @@ class Analysis:
 class LaneAnalyzer:
     """Follow the near connected road, treating internal dashes as paint."""
 
-    def __init__(self):
+    def __init__(self, config=None):
+        config = config or {}
+        self.max_paint_gap = config.get('max_paint_gap_px', 50)
+        self.width_weight = config.get('width_history_weight', .1)
+        self.steering_tau = config.get('steering_tau_s', .08)
         self.width_model = None
         self.previous_steering = 0.
         self.previous_time = None
@@ -56,7 +60,7 @@ class LaneAnalyzer:
             self.previous_steering = 0.
         for y in rows:
             candidates = intervals(road[y-1:y+2].mean(0) > .45,
-                                   paint[y-1:y+2].mean(0) > .5, max_gap=50)
+                                   paint[y-1:y+2].mean(0) > .5, max_gap=self.max_paint_gap)
             def distance(pair):
                 a, b = pair
                 return max(a-predicted, predicted-b, 0)
@@ -89,7 +93,7 @@ class LaneAnalyzer:
             ys, values = np.array(widths).T
             model = np.polyfit(ys, values, 1)
             if 1 < model[0] < 8:
-                self.width_model = model if self.width_model is None else .9*self.width_model+.1*model
+                self.width_model = model if self.width_model is None else (1-self.width_weight)*self.width_model+self.width_weight*model
         # Reject isolated fragments and fit only supported row midpoints.
         if len(centers) >= 7:
             xs, ys, flags = np.array(centers).T
@@ -118,7 +122,7 @@ class LaneAnalyzer:
         near = float(np.median([x for x, y, p in valid[:4]]))
         target = float(np.clip(2.5*(far-160)/160+.5*(near-160)/160, -1, 1))
         dt = .04 if self.previous_time is None else max(0, timestamp-self.previous_time)
-        alpha = 1-math.exp(-dt/.08)
+        alpha = 1-math.exp(-dt/self.steering_tau)
         steering = alpha*target+(1-alpha)*self.previous_steering
         self.previous_steering, self.previous_time, self.last_valid = steering, timestamp, timestamp
         partial = any(p for x, y, p in centers) or len(centers) < 16

@@ -1,0 +1,1015 @@
+{
+  "annotation_method": "Agent visual reference, algorithm hidden; provisional owner review required.",
+  "samples": [
+    {
+      "id": "A-development-06.75",
+      "video": "A",
+      "split": "development",
+      "requested_s": 6.75,
+      "frame": 169,
+      "pts": 4045,
+      "time_s": 6.741666666666666,
+      "width": 1920,
+      "height": 1080,
+      "clarity": "mixed",
+      "points": [
+        {
+          "y": 648,
+          "center_x": 472.5,
+          "left_x": 15,
+          "right_x": 930,
+          "reason": null,
+          "uncertainty_px": 60,
+          "adjacent": [
+            [
+              1340,
+              1790
+            ]
+          ]
+        },
+        {
+          "y": 756,
+          "center_x": null,
+          "left_x": null,
+          "right_x": null,
+          "reason": "outside_view",
+          "uncertainty_px": null,
+          "adjacent": [
+            [
+              1350,
+              1910
+            ]
+          ]
+        },
+        {
+          "y": 864,
+          "center_x": null,
+          "left_x": null,
+          "right_x": null,
+          "reason": "outside_view",
+          "uncertainty_px": null,
+          "adjacent": [
+            [
+              1370,
+              1910
+            ]
+          ]
+        }
+      ],
+      "note": "Follow the left foreground road around the divider; the right segment is a different road. The lower left outer boundary is clipped."
+    },
+    {
+      "id": "A-evaluation-11.00",
+      "video": "A",
+      "split": "evaluation",
+      "requested_s": 11,
+      "frame": 275,
+      "pts": 6605,
+      "time_s": 11.008333333333333,
+      "width": 1920,
+      "height": 1080,
+      "clarity": "ambiguous",
+      "points": [
+        {
+          "y": 648,
+          "center_x": null,
+          "left_x": null,
+          "right_x": null,
+          "reason": "ambiguous",
+          "uncertainty_px": null,
+          "adjacent": []
+        },
+        {
+          "y": 756,
+          "center_x": null,
+          "left_x": null,
+          "right_x": null,
+          "reason": "outside_view",
+          "uncertainty_px": null,
+          "adjacent": []
+        },
+        {
+          "y": 864,
+          "center_x": null,
+          "left_x": null,
+          "right_x": null,
+          "reason": "outside_view",
+          "uncertainty_px": null,
+          "adjacent": []
+        }
+      ],
+      "note": "Blurred side view; no road at upper reference row and current corridor extends beyond left image."
+    },
+    {
+      "id": "A-evaluation-11.40",
+      "video": "A",
+      "split": "evaluation",
+      "requested_s": 11.4,
+      "frame": 285,
+      "pts": 6841,
+      "time_s": 11.401666666666667,
+      "width": 1920,
+      "height": 1080,
+      "clarity": "clear",
+      "points": [
+        {
+          "y": 648,
+          "center_x": 680.0,
+          "left_x": 220,
+          "right_x": 1140,
+          "reason": null,
+          "uncertainty_px": 50,
+          "adjacent": []
+        },
+        {
+          "y": 756,
+          "center_x": 1105.0,
+          "left_x": 430,
+          "right_x": 1780,
+          "reason": null,
+          "uncertainty_px": 60,
+          "adjacent": []
+        },
+        {
+          "y": 864,
+          "center_x": null,
+          "left_x": null,
+          "right_x": null,
+          "reason": "outside_view",
+          "uncertainty_px": null,
+          "adjacent": []
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "A-evaluation-11.80",
+      "video": "A",
+      "split": "evaluation",
+      "requested_s": 11.8,
+      "frame": 295,
+      "pts": 7088,
+      "time_s": 11.813333333333333,
+      "width": 1920,
+      "height": 1080,
+      "clarity": "clear",
+      "points": [
+        {
+          "y": 648,
+          "center_x": 800.0,
+          "left_x": 300,
+          "right_x": 1300,
+          "reason": null,
+          "uncertainty_px": 50,
+          "adjacent": []
+        },
+        {
+          "y": 756,
+          "center_x": 1185.0,
+          "left_x": 490,
+          "right_x": 1880,
+          "reason": null,
+          "uncertainty_px": 60,
+          "adjacent": []
+        },
+        {
+          "y": 864,
+          "center_x": null,
+          "left_x": null,
+          "right_x": null,
+          "reason": "outside_view",
+          "uncertainty_px": null,
+          "adjacent": []
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "A-evaluation-25.00",
+      "video": "A",
+      "split": "evaluation",
+      "requested_s": 25,
+      "frame": 625,
+      "pts": 14999,
+      "time_s": 24.998333333333335,
+      "width": 1920,
+      "height": 1080,
+      "clarity": "mixed",
+      "points": [
+        {
+          "y": 648,
+          "center_x": null,
+          "left_x": null,
+          "right_x": null,
+          "reason": "outside_view",
+          "uncertainty_px": null,
+          "adjacent": []
+        },
+        {
+          "y": 756,
+          "center_x": 635.0,
+          "left_x": 120,
+          "right_x": 1150,
+          "reason": null,
+          "uncertainty_px": 60,
+          "adjacent": []
+        },
+        {
+          "y": 864,
+          "center_x": null,
+          "left_x": null,
+          "right_x": null,
+          "reason": "outside_view",
+          "uncertainty_px": null,
+          "adjacent": []
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "A-evaluation-25.40",
+      "video": "A",
+      "split": "evaluation",
+      "requested_s": 25.4,
+      "frame": 634,
+      "pts": 15202,
+      "time_s": 25.336666666666666,
+      "width": 1920,
+      "height": 1080,
+      "clarity": "mixed",
+      "points": [
+        {
+          "y": 648,
+          "center_x": null,
+          "left_x": null,
+          "right_x": null,
+          "reason": "outside_view",
+          "uncertainty_px": null,
+          "adjacent": []
+        },
+        {
+          "y": 756,
+          "center_x": 840.0,
+          "left_x": 80,
+          "right_x": 1600,
+          "reason": null,
+          "uncertainty_px": 80,
+          "adjacent": []
+        },
+        {
+          "y": 864,
+          "center_x": null,
+          "left_x": null,
+          "right_x": null,
+          "reason": "outside_view",
+          "uncertainty_px": null,
+          "adjacent": []
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "A-evaluation-25.80",
+      "video": "A",
+      "split": "evaluation",
+      "requested_s": 25.8,
+      "frame": 645,
+      "pts": 15479,
+      "time_s": 25.798333333333332,
+      "width": 1920,
+      "height": 1080,
+      "clarity": "ambiguous",
+      "points": [
+        {
+          "y": 648,
+          "center_x": null,
+          "left_x": null,
+          "right_x": null,
+          "reason": "ambiguous",
+          "uncertainty_px": null,
+          "adjacent": []
+        },
+        {
+          "y": 756,
+          "center_x": null,
+          "left_x": null,
+          "right_x": null,
+          "reason": "outside_view",
+          "uncertainty_px": null,
+          "adjacent": []
+        },
+        {
+          "y": 864,
+          "center_x": null,
+          "left_x": null,
+          "right_x": null,
+          "reason": "outside_view",
+          "uncertainty_px": null,
+          "adjacent": []
+        }
+      ],
+      "note": "Fast blurred change in road direction; do not invent a center where an outer boundary is off screen."
+    },
+    {
+      "id": "B-evaluation-07.00",
+      "video": "B",
+      "split": "evaluation",
+      "requested_s": 7,
+      "frame": 175,
+      "pts": 4197,
+      "time_s": 6.995,
+      "width": 1920,
+      "height": 1080,
+      "clarity": "mixed",
+      "points": [
+        {
+          "y": 648,
+          "center_x": null,
+          "left_x": null,
+          "right_x": null,
+          "reason": "outside_view",
+          "uncertainty_px": null,
+          "adjacent": [
+            [
+              230,
+              1260
+            ]
+          ]
+        },
+        {
+          "y": 756,
+          "center_x": null,
+          "left_x": null,
+          "right_x": null,
+          "reason": "outside_view",
+          "uncertainty_px": null,
+          "adjacent": [
+            [
+              130,
+              780
+            ]
+          ]
+        },
+        {
+          "y": 864,
+          "center_x": null,
+          "left_x": null,
+          "right_x": null,
+          "reason": "outside_view",
+          "uncertainty_px": null,
+          "adjacent": []
+        }
+      ],
+      "note": "Current road is on the right of the large tan divider; its right outer boundary is outside the image. A neighboring segment is separately visible on the left."
+    },
+    {
+      "id": "B-evaluation-07.40",
+      "video": "B",
+      "split": "evaluation",
+      "requested_s": 7.4,
+      "frame": 185,
+      "pts": 4437,
+      "time_s": 7.395,
+      "width": 1920,
+      "height": 1080,
+      "clarity": "mixed",
+      "points": [
+        {
+          "y": 648,
+          "center_x": null,
+          "left_x": null,
+          "right_x": null,
+          "reason": "outside_view",
+          "uncertainty_px": null,
+          "adjacent": [
+            [
+              1370,
+              1910
+            ]
+          ]
+        },
+        {
+          "y": 756,
+          "center_x": 1040.0,
+          "left_x": 420,
+          "right_x": 1660,
+          "reason": null,
+          "uncertainty_px": 60,
+          "adjacent": []
+        },
+        {
+          "y": 864,
+          "center_x": null,
+          "left_x": null,
+          "right_x": null,
+          "reason": "outside_view",
+          "uncertainty_px": null,
+          "adjacent": []
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "B-evaluation-07.80",
+      "video": "B",
+      "split": "evaluation",
+      "requested_s": 7.8,
+      "frame": 195,
+      "pts": 4678,
+      "time_s": 7.796666666666667,
+      "width": 1920,
+      "height": 1080,
+      "clarity": "ambiguous",
+      "points": [
+        {
+          "y": 648,
+          "center_x": null,
+          "left_x": null,
+          "right_x": null,
+          "reason": "ambiguous",
+          "uncertainty_px": null,
+          "adjacent": []
+        },
+        {
+          "y": 756,
+          "center_x": null,
+          "left_x": null,
+          "right_x": null,
+          "reason": "outside_view",
+          "uncertainty_px": null,
+          "adjacent": []
+        },
+        {
+          "y": 864,
+          "center_x": null,
+          "left_x": null,
+          "right_x": null,
+          "reason": "outside_view",
+          "uncertainty_px": null,
+          "adjacent": []
+        }
+      ],
+      "note": "Blurred transition; upper-row road identity is uncertain and lower-row outer boundaries leave the view."
+    },
+    {
+      "id": "B-development-11.50",
+      "video": "B",
+      "split": "development",
+      "requested_s": 11.5,
+      "frame": 287,
+      "pts": 6902,
+      "time_s": 11.503333333333334,
+      "width": 1920,
+      "height": 1080,
+      "clarity": "mixed",
+      "points": [
+        {
+          "y": 648,
+          "center_x": 310.0,
+          "left_x": 20,
+          "right_x": 600,
+          "reason": null,
+          "uncertainty_px": 60,
+          "adjacent": []
+        },
+        {
+          "y": 756,
+          "center_x": null,
+          "left_x": null,
+          "right_x": null,
+          "reason": "outside_view",
+          "uncertainty_px": null,
+          "adjacent": []
+        },
+        {
+          "y": 864,
+          "center_x": null,
+          "left_x": null,
+          "right_x": null,
+          "reason": "outside_view",
+          "uncertainty_px": null,
+          "adjacent": []
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "B-evaluation-13.00",
+      "video": "B",
+      "split": "evaluation",
+      "requested_s": 13,
+      "frame": 325,
+      "pts": 7798,
+      "time_s": 12.996666666666666,
+      "width": 1920,
+      "height": 1080,
+      "clarity": "clear",
+      "points": [
+        {
+          "y": 648,
+          "center_x": 445.0,
+          "left_x": 170,
+          "right_x": 720,
+          "reason": null,
+          "uncertainty_px": 50,
+          "adjacent": []
+        },
+        {
+          "y": 756,
+          "center_x": null,
+          "left_x": null,
+          "right_x": null,
+          "reason": "outside_view",
+          "uncertainty_px": null,
+          "adjacent": []
+        },
+        {
+          "y": 864,
+          "center_x": null,
+          "left_x": null,
+          "right_x": null,
+          "reason": "outside_view",
+          "uncertainty_px": null,
+          "adjacent": []
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "B-evaluation-13.40",
+      "video": "B",
+      "split": "evaluation",
+      "requested_s": 13.4,
+      "frame": 335,
+      "pts": 8039,
+      "time_s": 13.398333333333333,
+      "width": 1920,
+      "height": 1080,
+      "clarity": "clear",
+      "points": [
+        {
+          "y": 648,
+          "center_x": 1122.5,
+          "left_x": 825,
+          "right_x": 1420,
+          "reason": null,
+          "uncertainty_px": 50,
+          "adjacent": [
+            [
+              0,
+              330
+            ]
+          ]
+        },
+        {
+          "y": 756,
+          "center_x": null,
+          "left_x": null,
+          "right_x": null,
+          "reason": "outside_view",
+          "uncertainty_px": null,
+          "adjacent": [
+            [
+              0,
+              380
+            ]
+          ]
+        },
+        {
+          "y": 864,
+          "center_x": null,
+          "left_x": null,
+          "right_x": null,
+          "reason": "outside_view",
+          "uncertainty_px": null,
+          "adjacent": []
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "B-evaluation-13.80",
+      "video": "B",
+      "split": "evaluation",
+      "requested_s": 13.8,
+      "frame": 345,
+      "pts": 8278,
+      "time_s": 13.796666666666667,
+      "width": 1920,
+      "height": 1080,
+      "clarity": "clear",
+      "points": [
+        {
+          "y": 648,
+          "center_x": 1000.0,
+          "left_x": 740,
+          "right_x": 1260,
+          "reason": null,
+          "uncertainty_px": 50,
+          "adjacent": []
+        },
+        {
+          "y": 756,
+          "center_x": 1210.0,
+          "left_x": 650,
+          "right_x": 1770,
+          "reason": null,
+          "uncertainty_px": 70,
+          "adjacent": []
+        },
+        {
+          "y": 864,
+          "center_x": null,
+          "left_x": null,
+          "right_x": null,
+          "reason": "outside_view",
+          "uncertainty_px": null,
+          "adjacent": []
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "C-development-03.00",
+      "video": "C",
+      "split": "development",
+      "requested_s": 3.0,
+      "frame": 75,
+      "pts": 1800,
+      "time_s": 3.0,
+      "width": 1920,
+      "height": 1080,
+      "clarity": "ambiguous",
+      "points": [
+        {
+          "y": 648,
+          "center_x": null,
+          "left_x": null,
+          "right_x": null,
+          "reason": "ambiguous",
+          "uncertainty_px": null,
+          "adjacent": []
+        },
+        {
+          "y": 756,
+          "center_x": null,
+          "left_x": null,
+          "right_x": null,
+          "reason": "outside_view",
+          "uncertainty_px": null,
+          "adjacent": []
+        },
+        {
+          "y": 864,
+          "center_x": null,
+          "left_x": null,
+          "right_x": null,
+          "reason": "outside_view",
+          "uncertainty_px": null,
+          "adjacent": []
+        }
+      ],
+      "note": "Strong motion blur and tilted view; full foreground road cross-section is clipped."
+    },
+    {
+      "id": "C-evaluation-05.00",
+      "video": "C",
+      "split": "evaluation",
+      "requested_s": 5,
+      "frame": 125,
+      "pts": 3002,
+      "time_s": 5.003333333333333,
+      "width": 1920,
+      "height": 1080,
+      "clarity": "clear",
+      "points": [
+        {
+          "y": 648,
+          "center_x": null,
+          "left_x": null,
+          "right_x": null,
+          "reason": "outside_view",
+          "uncertainty_px": null,
+          "adjacent": []
+        },
+        {
+          "y": 756,
+          "center_x": 925.0,
+          "left_x": 40,
+          "right_x": 1810,
+          "reason": null,
+          "uncertainty_px": 70,
+          "adjacent": []
+        },
+        {
+          "y": 864,
+          "center_x": null,
+          "left_x": null,
+          "right_x": null,
+          "reason": "outside_view",
+          "uncertainty_px": null,
+          "adjacent": []
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "C-evaluation-05.40",
+      "video": "C",
+      "split": "evaluation",
+      "requested_s": 5.4,
+      "frame": 135,
+      "pts": 3238,
+      "time_s": 5.3966666666666665,
+      "width": 1920,
+      "height": 1080,
+      "clarity": "mixed",
+      "points": [
+        {
+          "y": 648,
+          "center_x": null,
+          "left_x": null,
+          "right_x": null,
+          "reason": "ambiguous",
+          "uncertainty_px": null,
+          "adjacent": []
+        },
+        {
+          "y": 756,
+          "center_x": null,
+          "left_x": null,
+          "right_x": null,
+          "reason": "outside_view",
+          "uncertainty_px": null,
+          "adjacent": []
+        },
+        {
+          "y": 864,
+          "center_x": null,
+          "left_x": null,
+          "right_x": null,
+          "reason": "outside_view",
+          "uncertainty_px": null,
+          "adjacent": []
+        }
+      ],
+      "note": "The foreground road continues between islands; neither full cross-section is visible at the fixed rows."
+    },
+    {
+      "id": "C-evaluation-05.80",
+      "video": "C",
+      "split": "evaluation",
+      "requested_s": 5.8,
+      "frame": 145,
+      "pts": 3489,
+      "time_s": 5.815,
+      "width": 1920,
+      "height": 1080,
+      "clarity": "mixed",
+      "points": [
+        {
+          "y": 648,
+          "center_x": null,
+          "left_x": null,
+          "right_x": null,
+          "reason": "ambiguous",
+          "uncertainty_px": null,
+          "adjacent": [
+            [
+              1000,
+              1800
+            ]
+          ]
+        },
+        {
+          "y": 756,
+          "center_x": null,
+          "left_x": null,
+          "right_x": null,
+          "reason": "outside_view",
+          "uncertainty_px": null,
+          "adjacent": []
+        },
+        {
+          "y": 864,
+          "center_x": null,
+          "left_x": null,
+          "right_x": null,
+          "reason": "outside_view",
+          "uncertainty_px": null,
+          "adjacent": []
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "C-development-15.00",
+      "video": "C",
+      "split": "development",
+      "requested_s": 15.0,
+      "frame": 375,
+      "pts": 9006,
+      "time_s": 15.01,
+      "width": 1920,
+      "height": 1080,
+      "clarity": "clear",
+      "points": [
+        {
+          "y": 648,
+          "center_x": 1012.5,
+          "left_x": 735,
+          "right_x": 1290,
+          "reason": null,
+          "uncertainty_px": 40,
+          "adjacent": [
+            [
+              0,
+              550
+            ]
+          ]
+        },
+        {
+          "y": 756,
+          "center_x": 1000.0,
+          "left_x": 470,
+          "right_x": 1530,
+          "reason": null,
+          "uncertainty_px": 50,
+          "adjacent": []
+        },
+        {
+          "y": 864,
+          "center_x": 1015.0,
+          "left_x": 230,
+          "right_x": 1800,
+          "reason": null,
+          "uncertainty_px": 60,
+          "adjacent": []
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "C-evaluation-20.00",
+      "video": "C",
+      "split": "evaluation",
+      "requested_s": 20,
+      "frame": 500,
+      "pts": 11999,
+      "time_s": 19.998333333333335,
+      "width": 1920,
+      "height": 1080,
+      "clarity": "mixed",
+      "points": [
+        {
+          "y": 648,
+          "center_x": null,
+          "left_x": null,
+          "right_x": null,
+          "reason": "outside_view",
+          "uncertainty_px": null,
+          "adjacent": []
+        },
+        {
+          "y": 756,
+          "center_x": null,
+          "left_x": null,
+          "right_x": null,
+          "reason": "outside_view",
+          "uncertainty_px": null,
+          "adjacent": [
+            [
+              0,
+              1150
+            ]
+          ]
+        },
+        {
+          "y": 864,
+          "center_x": null,
+          "left_x": null,
+          "right_x": null,
+          "reason": "outside_view",
+          "uncertainty_px": null,
+          "adjacent": [
+            [
+              0,
+              700
+            ]
+          ]
+        }
+      ],
+      "note": "Foreground road is to the right of the striped island; the road on its left is a neighboring segment."
+    },
+    {
+      "id": "C-evaluation-20.40",
+      "video": "C",
+      "split": "evaluation",
+      "requested_s": 20.4,
+      "frame": 510,
+      "pts": 12240,
+      "time_s": 20.4,
+      "width": 1920,
+      "height": 1080,
+      "clarity": "mixed",
+      "points": [
+        {
+          "y": 648,
+          "center_x": null,
+          "left_x": null,
+          "right_x": null,
+          "reason": "outside_view",
+          "uncertainty_px": null,
+          "adjacent": [
+            [
+              0,
+              450
+            ]
+          ]
+        },
+        {
+          "y": 756,
+          "center_x": null,
+          "left_x": null,
+          "right_x": null,
+          "reason": "outside_view",
+          "uncertainty_px": null,
+          "adjacent": [
+            [
+              0,
+              260
+            ]
+          ]
+        },
+        {
+          "y": 864,
+          "center_x": null,
+          "left_x": null,
+          "right_x": null,
+          "reason": "outside_view",
+          "uncertainty_px": null,
+          "adjacent": []
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "C-evaluation-20.80",
+      "video": "C",
+      "split": "evaluation",
+      "requested_s": 20.8,
+      "frame": 520,
+      "pts": 12477,
+      "time_s": 20.795,
+      "width": 1920,
+      "height": 1080,
+      "clarity": "clear",
+      "points": [
+        {
+          "y": 648,
+          "center_x": 1275.0,
+          "left_x": 990,
+          "right_x": 1560,
+          "reason": null,
+          "uncertainty_px": 60,
+          "adjacent": [
+            [
+              180,
+              750
+            ]
+          ]
+        },
+        {
+          "y": 756,
+          "center_x": null,
+          "left_x": null,
+          "right_x": null,
+          "reason": "outside_view",
+          "uncertainty_px": null,
+          "adjacent": [
+            [
+              0,
+              530
+            ]
+          ]
+        },
+        {
+          "y": 864,
+          "center_x": null,
+          "left_x": null,
+          "right_x": null,
+          "reason": "outside_view",
+          "uncertainty_px": null,
+          "adjacent": [
+            [
+              0,
+              170
+            ]
+          ]
+        }
+      ],
+      "note": ""
+    }
+  ],
+  "review": "Agent visually inspected all 22 source/grid images before Task 7 predictions were generated. Bounds estimated to the displayed pixel grid; uncertainty is an informal visual estimate, not a statistical interval. Not independently human validated."
+}
