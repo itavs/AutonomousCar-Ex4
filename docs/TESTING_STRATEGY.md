@@ -14,7 +14,7 @@ output directory each time; preserve failures as well as successes.
 
 | When | Run | Required resources | Read first |
 |---|---|---|---|
-| Ordinary small change | [Q: quick checks](#q-quick-checks) plus review changed documentation links | Source and installed Python dependencies only | `OK` and all 37 tests; no skipped/unexpected failures |
+| Ordinary small change | [Q: quick checks](#q-quick-checks) plus review changed documentation links | Source and installed Python dependencies only | `OK` and all 43 tests; no skipped/unexpected failures |
 | Simulation/controller/runtime/track change | Q, [S](#s-simulation-regression); [L](#l-loss-freshness-and-shutdown) when lifecycle/loss handling changes | Prepared player; no private videos | Nine smoke PASS checks, image-only continuous driving, expected end reason |
 | Real-video detection/command change | Q, [V](#v-video-quality-and-reference-review), [T](#t-full-video-timing-and-export) | Three original videos; browser for live viewing | Coverage, error **and** wrong-road examples, then live/export timing |
 | Video I/O, timestamps, rendering or preview change | Q, V, T | Three videos and browser; no player | Every frame/PTS/duration, INVALID rendering, lag and playback |
@@ -80,7 +80,7 @@ not completion of those requirements.
 | SRS-04 | [P-A/P-B](#p-preliminary-handover-demonstrations): both preliminary demonstrations | Videos/browser and player | Lecturer can see live analysis and separate closed-loop simulation, with commands and limitations explained | Baseline technical demonstrations; current live lecturer acceptance/car-handover record **planned** |
 | SRS-05 | [R](#r-trackside-physical-race-acceptance): strict physical passing lap | Car + actual track + continuous evidence | One complete physical lap strictly <60 s, staying in lane throughout; unresolved boundary events do not establish a pass | **Planned**; simulated <60 s is supporting loop evidence only |
 | SRS-06 | [R](#r-trackside-physical-race-acceptance): laps in 60 s and departures | Same physical setup | Count complete laps by end of agreed 60 s window, record departures and raw/qualified counts; maximize qualified count | **Planned**; Task 7's three simulated circuits are not physical race results |
-| SRS-07 | [W](#w-smartphone-web-application): usable web app on a phone | Actual phone + agreed reachable app/server | Agreed minimum function works in the phone browser, readable and simple, without human driving commands in an autonomous race | **Planned**; existing desktop localhost pages do not prove phone support |
+| SRS-07 | [W](#w-smartphone-web-application): read-only recorded-FPV web view | LAN server + actual phone | Frame-matched center/commands readable; join/refresh/replay do not repeat or influence analysis; no physical control | [Implementation desktop-tested](PHONE_VIEWER.md); actual-phone acceptance **Pending** owner report |
 | SRS-08 | [V](#v-video-quality-and-reference-review), [B](#b-repeated-two-domain-benchmark), [A](#a-documentation-usability-and-final-results-review): tuning/benchmark reproducibility | Source, player and three videos | Frozen profiles/split, correct denominators, documented accept/reject cycle, both domains reproduce under same conditions | Baseline Task 7; numeric results and rejected tuning experiment committed; independent labels/new-track validation pending |
 | SRS-09 | [A](#a-documentation-usability-and-final-results-review): this strategy | Source/documents | All 14 IDs mapped to executable commands or explicit planned manual scenarios, with prerequisites, criteria and evidence states | **Now:** trace/link review and focused route checks; physical execution is not required to finish strategy definition |
 | SRS-10 | [E](#e-task-9-recording-acceptance): original/overlay/CSV for each race | Recorded-analysis bundles now; future physical recorder | Same run identity, one-to-one frame/PTS alignment and explicit command provenance at source presentation cadence, no silent gaps/duplicates | [Recorded-analysis infrastructure](RUN_RECORDING.md) implemented/tested; actual physical races and dispatch synchronization **planned** |
@@ -94,10 +94,10 @@ not completion of those requirements.
 Recommended everyday command, after dependency setup:
 
 ```powershell
-& .\.venv\Scripts\python.exe -m unittest evaluation.test_metrics simulation.test_controller simulation.test_autonomous video_overlay.test_io video_overlay.test_overlay run_recording.test_recording
+& .\.venv\Scripts\python.exe -m unittest evaluation.test_metrics simulation.test_controller simulation.test_autonomous video_overlay.test_io video_overlay.test_overlay run_recording.test_recording video_overlay.test_phone
 ```
 
-Success: exit code 0, `Ran 37 tests`, `OK`. The tests use generated small images
+Success: exit code 0, `Ran 43 tests`, `OK`. The tests use generated small images
 and videos plus committed numeric references. No player launch, real video,
 display, phone, car or old `runs/` content is required. They cover image-to-command
 direction, one-border inference/conflict/loss, fresh-feed states, actual loop
@@ -113,6 +113,8 @@ the existing 0.75 s loss interval. They do not validate real transport cleanup,
 brake delivery after disconnection, physical stopping or physical latency.
 Ten Task 9 checks additionally cover recorded bundles, VFR/INVALID CSV and deliberate
 artifact/row/time/command corruption; see [run recording](RUN_RECORDING.md).
+Six phone-view checks cover independent viewer lifecycles, cached frame metadata,
+read-only routes and LAN address selection; see [phone viewer](PHONE_VIEWER.md).
 
 ## S: Simulation regression
 
@@ -430,26 +432,32 @@ remain unimplemented; test those on actual car artifacts before physical accepta
 
 ## W: Smartphone web application
 
-**Current inventory:** local HTML simulation/benchmark reports and an MJPEG preview
-in [preview.py](../video_overlay/preview.py). Its server binds `127.0.0.1` on an
-ephemeral port and opens desktop Chrome/Edge. Desktop display was demonstrated;
-no phone-accessible app endpoint, phone session or physical-driving UI is verified.
-Opening localhost on a phone would refer to the phone itself.
+**Approved role and current implementation:** [phone viewer](PHONE_VIEWER.md)
+provides a read-only view of recorded FPV analyzed once on the computer, including
+center, Wheel/Speed and VALID/PARTIAL/INVALID. It binds a selected private LAN IPv4
+and prints the Wi-Fi URL. It reuses the existing reader/analyzer/renderer; the old
+localhost preview remains unchanged. Phone views/refresh/replay cannot control
+the producer or send physical commands. The role is now selected, not TBD.
 
-**Planned minimum acceptance proposal:** agree on a read-only phone view of the
-current run/status and FPV/overlay with the units/mode of displayed requests clear.
-This is a suggested role, not an assignment-specified function. Freeze the actual
-role, browser/device scope and connection method before app implementation or
-Task 9 integration, whichever comes first. Driving remains autonomous.
+```powershell
+& .\.venv\Scripts\python.exe -m video_overlay.phone references/videos/2026110811243200.mp4
+```
 
-On an actual agreed phone/browser, open the documented reachable URL; follow the
-short connection workflow without code edits; check layout/readability, meaningful
-run/status content and live-versus-recorded labeling. Demonstrate reconnection/
-disconnected state and confirm the agreed function remains usable during an
-autonomous run without human steering/throttle input. Retain phone model/browser,
-network/server configuration, actual phone screenshots/recording and observer
-notes. No new latency threshold is introduced here. No app/server changes or
-phone acceptance runs are part of Task 8.
+**Desktop evidence:** A's 893 frames were analyzed once and all decisions matched
+the previous verified A bundle. Desktop browser checks covered join midway,
+refresh, completion, late auto-replay, Replay and narrow 390/320 CSS-pixel layouts;
+the six synthetic phone tests passed. No physical phone/Wi-Fi reachability or
+mobile-browser acceptance has yet been demonstrated.
+
+**Owner phone acceptance - Pending:** open the printed URL from a real phone on
+the same Wi-Fi. Check that frames/center/requests and each detection status are
+readable, values match the displayed frame, refresh/midway join do not reset
+analysis, late opening/replay works, and stopping the computer shows disconnection.
+Retain phone model/browser, network setup, any manual firewall step, recording/
+screenshots and observed result. The user must report this check before SRS-07
+is labeled device-accepted. Troubleshooting is in the linked instructions.
+This implements recorded-viewing only; physical-race control, phone latency,
+classroom acceptance and future physical-live integration are not established.
 
 ## D: Classroom-demo acceptance
 
@@ -504,6 +512,7 @@ Task 8 verification on 2026-12-05:
   wrong-road selection remains a visible limitation, not a passed semantic test.
 
 Task 8 is complete with these procedures usable and traceable. Task 9 is now in
-progress for recorded-analysis infrastructure; actual physical races and app
-construction have not started. Its recorded results and limits are tracked in
+progress for recorded-analysis infrastructure; actual physical races have not
+started. The phone viewer is implemented separately with device acceptance Pending.
+Recorded-race results and limits are tracked in
 [run recording](RUN_RECORDING.md), separately from the historical Task 8 checks above.

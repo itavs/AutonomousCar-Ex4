@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Recorded FPV - Phone viewer</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#111923;color:#f2f5fa;font:16px system-ui,sans-serif}
+main{max-width:960px;margin:auto;padding:14px}h1{font-size:clamp(22px,5vw,30px);margin:0 0 6px}
+p{line-height:1.4;margin:6px 0 12px}.muted{color:#bdcbdc;font-size:14px}
+#values{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;padding:10px 6px;background:#202d3c;border-radius:8px;margin-bottom:10px}
+#values span{display:block;font-size:13px;color:#bdcbdc}#values strong{font-size:clamp(18px,4.8vw,26px)}
+#status{color:#ffd28b}#status[data-state=INVALID]{color:#ff9999}#status[data-state=VALID]{color:#9af2ad}
+canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;background:#080d14;border-radius:6px}
+button{min-height:44px;padding:9px 16px;font:inherit;font-weight:600;border:0;border-radius:6px;background:#b7dbff;color:#102034}
+button:disabled{opacity:.5}#phase{min-height:24px;margin-top:12px}footer{margin-top:14px;font-size:13px;color:#bdcbdc}
+</style></head><body><main>
+<h1>Recorded FPV analysis</h1>
+<p class="muted">Recorded car video analyzed on this computer. Viewing only; no physical actuation.</p>
+<div id="values"><div><span>Detection</span><strong id="status">WAITING</strong></div><div><span>Wheel request</span><strong id="wheel">N/A</strong></div><div><span>Speed request</span><strong id="speed">0.0%</strong></div></div>
+<canvas id="view" width="960" height="540" role="img" aria-label="Recorded FPV with estimated lane center and proposed commands"></canvas>
+<p id="frame" class="muted">Waiting for the first analyzed frame.</p>
+<p id="phase" role="status" aria-live="polite">Connecting to the computer…</p>
+<button id="replay" disabled>Replay analyzed video</button>
+<footer>Yellow/orange: estimated center; PARTIAL includes inferred evidence. INVALID has no valid center. Wheel 50% = straight; Speed is forward demand, not measured velocity.</footer>
+</main><script>
+const byId=id=>document.getElementById(id);
+let mode='joining',shown=-1,serial=0,replaySerial=0,finished=false;
+async function json(path){const r=await fetch(path,{cache:'no-store'});if(!r.ok)throw Error('Connection unavailable');return r.json();}
+function show(frame){const ticket=++serial;return new Promise((resolve,reject)=>{
+ const image=new Image();image.onload=()=>{if(ticket===serial){const canvas=byId('view');
+ canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;canvas.getContext('2d').drawImage(image,0,0);canvas.dataset.frame=frame.index;
+ byId('status').textContent=frame.status;byId('status').dataset.state=frame.status;
+ byId('wheel').textContent=frame.wheel===null?'N/A':frame.wheel+'%';byId('speed').textContent=frame.speed+'%';
+ byId('frame').textContent='Frame '+frame.index+' · t='+frame.time_s.toFixed(3)+' s';shown=frame.index;}resolve();};
+ image.onerror=()=>reject(Error('Frame unavailable; reconnecting…'));image.src='/frame/'+frame.index+'.jpg';});}
+async function replay(){const generation=++replaySerial;mode='replay';serial++;
+ try{const frames=await json('/timeline');if(!frames.length)return;
+ byId('phase').textContent='Replay of analyzed recording — analysis is not running again.';
+ const start=performance.now();for(const frame of frames){if(generation!==replaySerial)return;
+ await new Promise(resolve=>setTimeout(resolve,Math.max(0,start+1000*(frame.time_s-frames[0].time_s)-performance.now())));
+ if(generation!==replaySerial)return;await show(frame);}
+ const last=frames[frames.length-1];await new Promise(resolve=>setTimeout(resolve,Math.max(0,start+1000*(last.time_s+last.duration_s-frames[0].time_s)-performance.now())));
+ if(generation===replaySerial){mode='ended';byId('phase').textContent='Replay finished. Replay again here, or restart analysis from the computer.';}
+ }catch(e){mode='ended';byId('phase').textContent=e.message+' Keep the computer command running.';}}
+byId('replay').onclick=replay;
+async function poll(){try{const state=await json('/state');finished=state.phase==='complete';byId('replay').disabled=!finished;
+ if(state.phase==='failed'||state.phase==='stopped'){mode='ended';byId('phase').textContent=state.phase==='failed'?'Analysis failed on the computer: '+state.error:'Analysis stopped on the computer.';}
+ else if(mode==='joining'&&finished){replay();}
+ else if(mode==='joining'||mode==='analysis'){
+ mode='analysis';if(state.latest&&state.latest.index!==shown)await show(state.latest);
+ byId('phase').textContent=finished?'Analysis finished. Replay the analyzed result below.':'Analyzing recorded video — showing the latest available analyzed frame.';
+ if(finished)mode='ended';}
+ }catch(e){byId('phase').textContent='Connection lost. Keep the computer command running; reconnecting…';}
+ setTimeout(poll,250);}
+poll();
+</script></body></html>

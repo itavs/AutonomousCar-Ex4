@@ -15,3 +15,8 @@ metadata. Work proceeds one task at a time, with user review between tasks.
 9. Perform races and record the original video, overlay video, and a CSV with time, frame, wheel, and speed commands at the original video frame rate. **Status: In progress - recorded-video pipeline verified; physical races pending.** See [recording contract, create/verify commands and A/B/C results](RUN_RECORDING.md). No actual races or physical dispatch validation have been performed.
 10. Perform a well-recorded classroom demo. **Status: Pending.**
 11. Conclude the assignment with a short description of the framework results. **Status: Pending.**
+
+SRS-07 interface work: [read-only recorded-FPV phone viewer](PHONE_VIEWER.md)
+implemented and desktop-tested; actual-phone acceptance **Pending** the owner's
+device report. This does not complete physical races or the classroom demo and
+does not change the official task numbering/statuses above.
