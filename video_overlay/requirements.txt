@@ -1,0 +1,4 @@
+# Tested on Windows x64, CPython 3.12.16. Existing image dependencies unchanged.
+av==19.0.2
+numpy==2.2.6
+pillow==11.3.0
