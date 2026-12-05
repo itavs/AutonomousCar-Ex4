@@ -2,7 +2,7 @@
 Real-time Autonomous Control of RC Cars
 
 ## Status and Source
-Tasks 1-7 are completed; tasks 8-11 are pending.
+Tasks 1-8 are completed; tasks 9-11 are pending.
 The official assignment is [I2SE_Exe4.docx.pdf](I2SE_Exe4.docx.pdf).
 
 ## Problem
@@ -88,6 +88,18 @@ After the simulation/video setup above, run from the project root:
 This runs three 60-second autonomous simulation trials and scores a frozen sample
 from all three local car videos. The terminal prints a local report path with
 source/reference/prediction views. See [tuning, metrics, measured baseline and limitations](docs/TRAINING_BENCHMARK.md).
+
+## Check a Change
+
+With the pinned Python dependencies installed, run from the project root:
+
+```powershell
+& .\.venv\Scripts\python.exe -m unittest evaluation.test_metrics simulation.test_controller simulation.test_autonomous video_overlay.test_io video_overlay.test_overlay
+```
+
+All 27 checks should pass without a player, private videos or display.
+See [the testing strategy](docs/TESTING_STRATEGY.md) for setup, change-specific
+routes, all 14 requirements, known failures and pending phone/physical-race acceptance.
 
 ## Open Technical Decisions
 The simulation infrastructure uses Python 3.12 and an adapted DonkeySim player.

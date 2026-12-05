@@ -328,7 +328,8 @@ null versus ambiguous labels, exact-60 boundary, consecutive exit events/per-lap
 containment, unchanged default decisions, valid split/label structure and rejection
 of incompatible comparisons. Existing six controller and eight video checks are
 included. The smoke check again passed all nine checks, with 200 camera frames in
-10.00046 s (19.999 FPS). These implement only the checks needed for Task 7;
-the comprehensive strategy remains Task 8 Pending. Physical control calibration,
+10.00046 s (19.999 FPS). These record the checks performed for Task 7;
+the comprehensive [Task 8 testing strategy](TESTING_STRATEGY.md) now defines the
+broader routes and planned acceptance. Physical control calibration,
 physical lane/lap adjudication, independent human reference validation, new-track
 generalization and race-recording conventions remain unresolved.
