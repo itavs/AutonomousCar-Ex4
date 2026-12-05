@@ -14,7 +14,7 @@ output directory each time; preserve failures as well as successes.
 
 | When | Run | Required resources | Read first |
 |---|---|---|---|
-| Ordinary small change | [Q: quick checks](#q-quick-checks) plus review changed documentation links | Source and installed Python dependencies only | `OK` and all 27 tests; no skipped/unexpected failures |
+| Ordinary small change | [Q: quick checks](#q-quick-checks) plus review changed documentation links | Source and installed Python dependencies only | `OK` and all 37 tests; no skipped/unexpected failures |
 | Simulation/controller/runtime/track change | Q, [S](#s-simulation-regression); [L](#l-loss-freshness-and-shutdown) when lifecycle/loss handling changes | Prepared player; no private videos | Nine smoke PASS checks, image-only continuous driving, expected end reason |
 | Real-video detection/command change | Q, [V](#v-video-quality-and-reference-review), [T](#t-full-video-timing-and-export) | Three original videos; browser for live viewing | Coverage, error **and** wrong-road examples, then live/export timing |
 | Video I/O, timestamps, rendering or preview change | Q, V, T | Three videos and browser; no player | Every frame/PTS/duration, INVALID rendering, lag and playback |
@@ -83,7 +83,7 @@ not completion of those requirements.
 | SRS-07 | [W](#w-smartphone-web-application): usable web app on a phone | Actual phone + agreed reachable app/server | Agreed minimum function works in the phone browser, readable and simple, without human driving commands in an autonomous race | **Planned**; existing desktop localhost pages do not prove phone support |
 | SRS-08 | [V](#v-video-quality-and-reference-review), [B](#b-repeated-two-domain-benchmark), [A](#a-documentation-usability-and-final-results-review): tuning/benchmark reproducibility | Source, player and three videos | Frozen profiles/split, correct denominators, documented accept/reject cycle, both domains reproduce under same conditions | Baseline Task 7; numeric results and rejected tuning experiment committed; independent labels/new-track validation pending |
 | SRS-09 | [A](#a-documentation-usability-and-final-results-review): this strategy | Source/documents | All 14 IDs mapped to executable commands or explicit planned manual scenarios, with prerequisites, criteria and evidence states | **Now:** trace/link review and focused route checks; physical execution is not required to finish strategy definition |
-| SRS-10 | [E](#e-task-9-recording-acceptance): original/overlay/CSV for each race | Future physical recorder and all three artifacts | Same run identity, one-to-one frame/PTS alignment and explicit command provenance at source presentation cadence, no silent gaps/duplicates | **Planned**; Task 6 JSONL/export checks support video I/O but are not the Task 9 CSV recorder |
+| SRS-10 | [E](#e-task-9-recording-acceptance): original/overlay/CSV for each race | Recorded-analysis bundles now; future physical recorder | Same run identity, one-to-one frame/PTS alignment and explicit command provenance at source presentation cadence, no silent gaps/duplicates | [Recorded-analysis infrastructure](RUN_RECORDING.md) implemented/tested; actual physical races and dispatch synchronization **planned** |
 | SRS-11 | [D](#d-classroom-demo-acceptance): live operation and recording | Classroom, car/phone as agreed, capture | Actual live system operation visible, with continuous recording and traceable run artifacts | **Planned**; desktop simulation/video demonstrations alone do not complete the classroom requirement |
 | SRS-12 | [Q](#q-quick-checks), [W](#w-smartphone-web-application), [A](#a-documentation-usability-and-final-results-review): KISS/accessibility | Fresh source + dependencies; representative student and phone | Student follows documented setup/command, recognizes success/failure and can use agreed app function without editing code | **Now:** Q on source-only snapshot; representative non-CS student usability review **planned** |
 | SRS-13 | [A](#a-documentation-usability-and-final-results-review): final framework results | Future Task 11 summary + race/demo evidence | Short summary links measured results, failures, versions and remaining limits without converting proposals into proven outcomes | **Planned** for Task 11; earlier task reports are not the final assignment summary |
@@ -94,23 +94,25 @@ not completion of those requirements.
 Recommended everyday command, after dependency setup:
 
 ```powershell
-& .\.venv\Scripts\python.exe -m unittest evaluation.test_metrics simulation.test_controller simulation.test_autonomous video_overlay.test_io video_overlay.test_overlay
+& .\.venv\Scripts\python.exe -m unittest evaluation.test_metrics simulation.test_controller simulation.test_autonomous video_overlay.test_io video_overlay.test_overlay run_recording.test_recording
 ```
 
-Success: exit code 0, `Ran 27 tests`, `OK`. The tests use generated small images
+Success: exit code 0, `Ran 37 tests`, `OK`. The tests use generated small images
 and videos plus committed numeric references. No player launch, real video,
 display, phone, car or old `runs/` content is required. They cover image-to-command
 direction, one-border inference/conflict/loss, fresh-feed states, actual loop
 termination/input separation, VFR/last-frame duration, frame/decision correspondence,
 INVALID drawing, failed/truncated I/O, benchmark denominators and exact-60 logic.
 
-The four new loop tests execute the real loop/controller/logging with fake
+The four loop tests added in Task 8 execute the real loop/controller/logging with fake
 transport and a controlled clock. They check identical commands for identical
 images with different evaluation telemetry; no command for initially stale or
 terminal packets; timeout/disconnect reasons when the next fresh packet is absent;
 and repeated brake/zero-throttle followed by `prolonged_visual_loss` after at least
 the existing 0.75 s loss interval. They do not validate real transport cleanup,
 brake delivery after disconnection, physical stopping or physical latency.
+Ten Task 9 checks additionally cover recorded bundles, VFR/INVALID CSV and deliberate
+artifact/row/time/command corruption; see [run recording](RUN_RECORDING.md).
 
 ## S: Simulation regression
 
@@ -396,9 +398,12 @@ is claimed by this strategy.
 
 ## E: Task 9 recording acceptance
 
-**Planned procedure, not an implemented recorder.** The assignment requires an
+**Recorded-analysis infrastructure is implemented:** [create/verify instructions](RUN_RECORDING.md)
+cover original/overlay/CSV and faithful proposed commands. Physical race capture
+and dispatch synchronization remain planned. The assignment requires an
 original video, overlay video and CSV `time, frame, wheel, speed` at the source
-frame rate for every race. Before implementation, freeze these project conventions:
+frame rate for every race. Recorded-mode conventions are defined in the linked
+contract; before physical implementation, freeze the remaining conventions:
 run ID and artifact naming, source PTS origin/units and zero-based frame numbering,
 command units, clock mapping, null/held-command representation and whether a CSV
 row means a command derived from that frame or active at its capture. Dispatch
@@ -417,11 +422,11 @@ For each run, test the following beside the track and again after decoding:
 | Rate mismatch or missing data | If a command is held across frames, mark it as held with its original command/input ID in auxiliary metadata. Missing/failed dispatch remains explicit. Do not silently interpolate, repeat rows, fabricate new sends or discard original frames to make counts agree. Resolve the policy before calling the recorder accepted. |
 | Failure and completion | Failed/truncated video, malformed CSV, unresolved frame/command correspondence or missing original is incomplete evidence; keep diagnostics and mark the run accordingly. Re-open/re-decode saved files before reporting success. |
 
-The existing Task 6 full-video verifier and Q's synthetic timing/correspondence
-tests are useful components, but they do not implement physical race capture,
-CSV validation, run association or dispatch synchronization. Task 9 must implement
-and exercise these checks on actual artifacts, including a deliberate omission,
-duplication and shifted-timestamp case, before its recorder is accepted.
+The Task 9 recorded-analysis verifier implements the integrity/cadence/decision
+checks above for saved input, including omission, duplication, shifted time and
+foreign-artifact fault tests. The prior Task 6 video components are unchanged.
+Physical race capture, dispatch synchronization and physical-mode validation
+remain unimplemented; test those on actual car artifacts before physical acceptance.
 
 ## W: Smartphone web application
 
@@ -498,6 +503,7 @@ Task 8 verification on 2026-12-05:
   CSV synchronization, real phone usability and classroom acceptance. C's known
   wrong-road selection remains a visible limitation, not a passed semantic test.
 
-Task 8 can be complete with these procedures usable and traceable. Task 9 remains
-Pending until separately authorized; no physical race or app construction starts
-as a consequence of completing this document.
+Task 8 is complete with these procedures usable and traceable. Task 9 is now in
+progress for recorded-analysis infrastructure; actual physical races and app
+construction have not started. Its recorded results and limits are tracked in
+[run recording](RUN_RECORDING.md), separately from the historical Task 8 checks above.

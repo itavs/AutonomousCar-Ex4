@@ -2,7 +2,8 @@
 Real-time Autonomous Control of RC Cars
 
 ## Status and Source
-Tasks 1-8 are completed; tasks 9-11 are pending.
+Tasks 1-8 are completed; task 9 is in progress; tasks 10-11 are pending.
+Task 9 recording infrastructure is in progress; physical races have not been performed.
 The official assignment is [I2SE_Exe4.docx.pdf](I2SE_Exe4.docx.pdf).
 
 ## Problem
@@ -77,6 +78,18 @@ and plays the saved result. It works with DonkeySim closed. Wheel and Speed are
 uncalibrated proposed requests; partial/invalid detections are explicitly marked.
 See [video instructions, timing results and detection limitations](docs/VIDEO_OVERLAY.md).
 
+## Record an FPV Analysis Run
+
+```powershell
+& .\.venv\Scripts\python.exe -m run_recording create references/videos/2026110811243200.mp4 --output runs/my-recorded-A
+& .\.venv\Scripts\python.exe -m run_recording verify runs/my-recorded-A
+```
+
+Choose a new output directory or omit `--output` for an automatically unique one.
+The bundle contains an unchanged original copy, overlay, synchronized command CSV
+and independently verified metadata. It records proposed commands only.
+See [run recording, verification and physical-integration limits](docs/RUN_RECORDING.md).
+
 ## Run the Baseline Benchmark
 
 After the simulation/video setup above, run from the project root:
@@ -94,10 +107,10 @@ source/reference/prediction views. See [tuning, metrics, measured baseline and l
 With the pinned Python dependencies installed, run from the project root:
 
 ```powershell
-& .\.venv\Scripts\python.exe -m unittest evaluation.test_metrics simulation.test_controller simulation.test_autonomous video_overlay.test_io video_overlay.test_overlay
+& .\.venv\Scripts\python.exe -m unittest evaluation.test_metrics simulation.test_controller simulation.test_autonomous video_overlay.test_io video_overlay.test_overlay run_recording.test_recording
 ```
 
-All 27 checks should pass without a player, private videos or display.
+All 37 checks should pass without a player, private videos or display.
 See [the testing strategy](docs/TESTING_STRATEGY.md) for setup, change-specific
 routes, all 14 requirements, known failures and pending phone/physical-race acceptance.
 
