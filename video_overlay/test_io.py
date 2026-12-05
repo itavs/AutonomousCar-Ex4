@@ -45,6 +45,20 @@ class TimingChecks(unittest.TestCase):
             with self.assertRaises(av.error.FFmpegError):
                 list(read_video(path))
 
+    def test_truncated_tail_is_not_extended_to_look_complete(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory)/'truncated.mp4'
+            writer = None
+            for i in range(30):
+                frame = av.VideoFrame.from_ndarray(np.full((48,64,3),i*5,np.uint8),format='rgb24')
+                sample = Sample(i,frame,i*24,24,Fraction(1,600))
+                writer = writer or VideoWriter(path,sample)
+                writer.write(frame,sample)
+            writer.close()
+            path.write_bytes(path.read_bytes()[:-150])
+            with self.assertRaises((ValueError,av.error.FFmpegError)):
+                list(read_video(path))
+
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)

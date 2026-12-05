@@ -38,6 +38,7 @@ def read_video(path):
         if not container.streams.video:
             raise ValueError('Input has no video stream.')
         stream = container.streams.video[0]
+        stream.codec_context.thread_count = 2
         tb = rational(stream.time_base)
         origin = stream.start_time or 0
         if stream.duration is None:
@@ -48,7 +49,10 @@ def read_video(path):
         for frame in container.decode(stream):
             if frame.pts is None:
                 raise ValueError('Decoded frame has no presentation timestamp.')
-            pts = int(Fraction(frame.pts) * rational(frame.time_base) / tb)
+            exact_pts = Fraction(frame.pts) * rational(frame.time_base) / tb
+            if exact_pts.denominator != 1:
+                raise ValueError('Frame PTS cannot be represented in the source track time base.')
+            pts = int(exact_pts)
             if pts < origin or pts >= end:
                 continue  # non-presented codec preroll or samples beyond the edit
             if previous is not None:
@@ -61,6 +65,8 @@ def read_video(path):
         if previous is None:
             raise ValueError('No presented video frames were decoded.')
         frame, pts = previous
+        if frame.duration and end-pts > Fraction(frame.duration)*rational(frame.time_base)/tb+1:
+            raise ValueError('Input ended before the declared presentation endpoint.')
         yield Sample(index, frame, pts-origin, end-pts, tb)
 
 
@@ -75,10 +81,12 @@ class VideoWriter:
         self.stream.time_base = first.time_base
         self.stream.codec_context.time_base = first.time_base
         self.stream.codec_context.max_b_frames = 0
+        self.stream.codec_context.thread_count = 2
         self.stream.options = {'preset': 'veryfast', 'crf': '20', 'tune': 'zerolatency'}
         self.durations = {}
 
     def write(self, frame, sample):
+        frame = frame.reformat(format='yuv420p', threads=1)
         frame.pts = sample.pts
         frame.time_base = sample.time_base
         frame.duration = sample.duration

@@ -2,7 +2,7 @@
 Real-time Autonomous Control of RC Cars
 
 ## Status and Source
-Tasks 1-5 are completed; tasks 6-11 are pending.
+Tasks 1-6 are completed; tasks 7-11 are pending.
 The official assignment is [I2SE_Exe4.docx.pdf](I2SE_Exe4.docx.pdf).
 
 ## Problem
@@ -63,9 +63,23 @@ The car follows the simulated FPV images for 60 seconds, then opens a replay
 showing its estimated continuation and steering/throttle decisions.
 See [the method, checks and measured driving results](docs/AUTONOMOUS_DRIVING.md).
 
+## Process Recorded RC FPV Video
+
+After installing `video_overlay/requirements.txt` in the local environment:
+
+```powershell
+& .\.venv\Scripts\python.exe -m video_overlay references/videos/2026110811243200.mp4 --show
+```
+
+Choose another local input by replacing the path. The command displays live
+image-based analysis, exports a verified full-resolution overlay under `runs/`,
+and plays the saved result. It works with DonkeySim closed. Wheel and Speed are
+uncalibrated proposed requests; partial/invalid detections are explicitly marked.
+See [video instructions, timing results and detection limitations](docs/VIDEO_OVERLAY.md).
+
 ## Open Technical Decisions
 The simulation infrastructure uses Python 3.12 and an adapted DonkeySim player.
 The simulation controller uses NumPy image thresholds and corridor following.
-Transfer to real-car imagery, the training approach, and smartphone interface
-responsibilities remain open design decisions. The assignment does not prescribe
+Real-video robustness, physical command calibration, the training approach, and
+smartphone interface responsibilities remain open design decisions. The assignment does not prescribe
 their implementation.

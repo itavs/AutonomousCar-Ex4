@@ -9,7 +9,7 @@ metadata. Work proceeds one task at a time, with user review between tasks.
 3. Perform a short technical review of related simulations. **Status: Completed.**
 4. Find or construct a simulation as close as possible to the real video and control behavior of the RC mini car. **Status: Completed.**
 5. Given simulation video, design a control-loop framework for driving the car in the simulation. **Status: Completed.**
-6. Add an overlay to RC car video showing the lane center and required Wheel and Speed commands; reverse is not required. **Status: Pending.**
+6. Add an overlay to RC car video showing the lane center and required Wheel and Speed commands; reverse is not required. **Status: Completed.** Standalone live processing and verified video exports are demonstrated; see [coverage and limitations](VIDEO_OVERLAY.md).
 7. Define the training mechanism and benchmark for the car, both in simulation and on real videos. **Status: Pending.**
 8. Define a testing strategy. **Status: Pending.**
 9. Perform races and record the original video, overlay video, and a CSV with time, frame, wheel, and speed commands at the original video frame rate. **Status: Pending.**
