@@ -1,0 +1,20 @@
+# Verified with CPython 3.12.16 on Windows x64. No training framework is needed.
+gym_donkeycar @ https://github.com/tawnkramer/gym-donkeycar/archive/a1f4ca6961e17a6929c1f2e883358a1edafb479d.zip#sha256=0153feb2dc058be51cdd2f0e32f3ac51166a156cf8708368157cb16431dcf9fc
+gymnasium==1.0.0
+numpy==2.2.6
+pillow==11.3.0
+UnityPy==1.25.4
+archspec==0.2.9
+astc-encoder-py==0.1.12
+attrs==26.1.0
+brotli==1.2.1
+cloudpickle==3.1.3
+etcpak==0.9.15
+Farama-Notifications==0.0.6
+fmod_toolkit==0.1.3
+fsspec==2026.9.0
+lz4==4.4.5
+pyfmodex==0.7.2
+texture2ddecoder==1.0.6
+tpk_ar==0.2.4
+typing_extensions==4.16.0

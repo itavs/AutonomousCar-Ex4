@@ -2,7 +2,7 @@
 Real-time Autonomous Control of RC Cars
 
 ## Status and Source
-The project is in its initial planning stage. Task 1 is completed; tasks 2-11 are pending.
+Tasks 1-4 are completed; tasks 5-11 are pending.
 The official assignment is [I2SE_Exe4.docx.pdf](I2SE_Exe4.docx.pdf).
 
 ## Problem
@@ -48,8 +48,11 @@ Progress will be tracked in [the roadmap](docs/ROADMAP.md).
 Reference videos will be kept locally in `references/videos/`, which is excluded
 from Git.
 
+## Run the FPV Simulation
+See [simulation setup, smoke test, and measured results](docs/SIMULATION_SETUP.md).
+
 ## Open Technical Decisions
-The programming language, computer-vision library, simulator,
-control algorithm, training approach, and smartphone interface
-responsibilities have not yet been selected. These remain design decisions;
-the assignment does not prescribe their implementation.
+The simulation infrastructure uses Python 3.12 and an adapted DonkeySim player.
+The computer-vision library, driving algorithm, training approach, and smartphone
+interface responsibilities remain open design decisions. The assignment does
+not prescribe their implementation.

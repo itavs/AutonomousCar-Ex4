@@ -1,0 +1,20 @@
+{
+  "player_release": "v25.10.06",
+  "player_url": "https://github.com/tawnkramer/gym-donkeycar/releases/download/v25.10.06/DonkeySimWin.zip",
+  "player_sha256": "75bad63a38aa6467b35d99ac4fe0590858b35c2a454ab0a13ffb008e092180a5",
+  "original_track_asset_sha256": "da7d445c6069e447aa84f616e63d7829aad9945b240723ec066890174d17aa17",
+  "environment": "donkey-waveshare-v0",
+  "host": "127.0.0.1",
+  "port": 9091,
+  "cam_resolution": [180, 320, 3],
+  "cam_config": {
+    "img_w": 320, "img_h": 180, "img_d": 3, "img_enc": "PNG",
+    "fov": 90, "offset_y": 0.3, "offset_z": 1.0, "rot_x": 8
+  },
+  "car_config": {
+    "body_style": "bare", "body_rgb": [128, 128, 128],
+    "car_name": "Ex4", "font_size": 100
+  },
+  "case_seconds": 1.5,
+  "frame_rate_seconds": 10.0
+}

@@ -1,1 +1,6 @@
 /references/videos/
+/.local/
+/.venv/
+/runs/
+__pycache__/
+*.py[cod]
