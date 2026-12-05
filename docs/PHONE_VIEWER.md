@@ -4,9 +4,10 @@ The approved interface role is **viewing only**. A computer analyzes a recorded
 RC FPV video once; a phone on the same local network displays the estimated
 center and proposed Wheel/Speed. It neither drives a car nor controls analysis.
 This is the project's selected implementation of [SRS-07](SRS.md), not a new
-lecturer-prescribed interface. The owner confirmed viewing, refresh and Replay
-on **iPhone 17 / Safari**. **Only the updated disconnect indicator awaits Safari
-retesting**; the original indicator failed that owner's shutdown check.
+lecturer-prescribed interface. **SRS-07 acceptance: Passed for iPhone 17 / Safari**,
+based on the owner's viewing, refresh, Replay and successful disconnect retest.
+The phone's disconnect delay was not measured precisely; the approximately
+2.88-second measurement belongs to the desktop check only.
 
 ## Start on the computer
 
@@ -84,8 +85,8 @@ timers are required for the short-time target; mobile browsers can suspend
 background pages. Returning to the page also checks connection freshness.
 
 Replay uses source presentation timestamps and the final frame's duration.
-A slow connection may slow viewing; no phone display-latency or real-time claim
-is made before device testing. Other viewers cannot apply backpressure to the
+A slow connection may slow viewing; phone acceptance does not establish a
+measured display-latency or real-time guarantee. Other viewers cannot apply backpressure to the
 analyzer. There is no audio stream, upload, directory listing, raw-video download
 or arbitrary file-serving route.
 
@@ -204,18 +205,22 @@ fetch/image promises. Node 24.22.3 was used; no browser/phone is controlled by t
 test. The real process-stop/browser checks above provide separate integration
 evidence.
 
-## Safari disconnect retest - Pending
+## SRS-07 acceptance - Passed on iPhone 17 / Safari
 
-Viewing, refresh and Replay are accepted from the owner's iPhone 17/Safari
-report. **Only the new disconnect indicator remains Pending on that device.**
+The owner retested the disconnect fix delivered in `792bfe0` on the same physical
+iPhone 17 with Safari and reported:
 
-1. Start the same computer command and refresh Safari **while the server is
-   running**, so the open page loads the updated script.
-2. Keep Safari visible with frames displayed, then press Ctrl+C on the computer.
-   Leave the existing phone page open; do not refresh it after stopping the server.
-3. Expect the loss banner in about 3 seconds after the last healthy reply, with
-   the last frame retained and Replay disabled. Report whether it appeared and
-   approximately how long it took.
+- After Ctrl+C on the computer, the disconnect message appeared.
+- The last frame remained displayed and Replay was disabled.
+- The delay on the iPhone was not measured precisely.
+
+Together with the earlier successful viewing, refresh and Replay report, this
+completes the approved SRS-07 acceptance test for **iPhone 17 / Safari: Passed**.
+The original missing-message failure above is retained as historical evidence;
+the retest resolves it. No part of this report assigns the desktop **2.881 s
+(approximately 2.88 s)** measurement to the phone. Exact iOS/Safari versions were
+not supplied, and other devices/browser combinations are outside this acceptance.
+These are owner-reported observations, not a new agent-run hardware test.
 
 Physical races remain Task 9 In progress until the car and actual races are
 available; Tasks 10-11 remain Pending. This does not perform the classroom demo.

@@ -80,7 +80,7 @@ not completion of those requirements.
 | SRS-04 | [P-A/P-B](#p-preliminary-handover-demonstrations): both preliminary demonstrations | Videos/browser and player | Lecturer can see live analysis and separate closed-loop simulation, with commands and limitations explained | Baseline technical demonstrations; current live lecturer acceptance/car-handover record **planned** |
 | SRS-05 | [R](#r-trackside-physical-race-acceptance): strict physical passing lap | Car + actual track + continuous evidence | One complete physical lap strictly <60 s, staying in lane throughout; unresolved boundary events do not establish a pass | **Planned**; simulated <60 s is supporting loop evidence only |
 | SRS-06 | [R](#r-trackside-physical-race-acceptance): laps in 60 s and departures | Same physical setup | Count complete laps by end of agreed 60 s window, record departures and raw/qualified counts; maximize qualified count | **Planned**; Task 7's three simulated circuits are not physical race results |
-| SRS-07 | [W](#w-smartphone-web-application): read-only recorded-FPV web view | LAN server + actual phone | Readable viewing/refresh/Replay; independent connection-loss notice; no influence on analysis or physical control | Owner confirmed viewing/refresh/Replay on iPhone 17/Safari; only the updated disconnect indicator **Pending Safari retest**; [evidence](PHONE_VIEWER.md) |
+| SRS-07 | [W](#w-smartphone-web-application): read-only recorded-FPV web view | LAN server + actual phone | Readable viewing/refresh/Replay; independent connection-loss notice; no influence on analysis or physical control | **Passed for iPhone 17 / Safari**, owner-reported viewing/refresh/Replay and successful disconnect retest; phone delay not measured precisely; [evidence](PHONE_VIEWER.md) |
 | SRS-08 | [V](#v-video-quality-and-reference-review), [B](#b-repeated-two-domain-benchmark), [A](#a-documentation-usability-and-final-results-review): tuning/benchmark reproducibility | Source, player and three videos | Frozen profiles/split, correct denominators, documented accept/reject cycle, both domains reproduce under same conditions | Baseline Task 7; numeric results and rejected tuning experiment committed; independent labels/new-track validation pending |
 | SRS-09 | [A](#a-documentation-usability-and-final-results-review): this strategy | Source/documents | All 14 IDs mapped to executable commands or explicit planned manual scenarios, with prerequisites, criteria and evidence states | **Now:** trace/link review and focused route checks; physical execution is not required to finish strategy definition |
 | SRS-10 | [E](#e-task-9-recording-acceptance): original/overlay/CSV for each race | Recorded-analysis bundles now; future physical recorder | Same run identity, one-to-one frame/PTS alignment and explicit command provenance at source presentation cadence, no silent gaps/duplicates | [Recorded-analysis infrastructure](RUN_RECORDING.md) implemented/tested; actual physical races and dispatch synchronization **planned** |
@@ -468,11 +468,14 @@ a shutdown message produced a visible banner in 2.881 s in the final desktop
 check, retaining the last frame and disabling Replay. A first check measured
 2.827 s. See [measurement scope](PHONE_VIEWER.md) and client tests above.
 
-**Only the new Safari disconnect indicator is Pending:** load the updated page
-while the computer server is running, keep Safari in the foreground, then stop
-the server with Ctrl+C without refreshing the phone page. Expect a readable loss
-notice with the last frame still shown; report the observed delay. Actual Safari
-latency has not been measured by the agent; desktop timings are not phone evidence.
+**SRS-07 acceptance - Passed for iPhone 17 / Safari:** after the fix in `792bfe0`,
+the owner reported that Ctrl+C on the computer produced the disconnect message,
+retained the last frame and disabled Replay. Together with the earlier successful
+viewing, refresh and Replay checks, this completes acceptance for that device and
+browser. The iPhone delay was not measured precisely; **2.881 s (about 2.88 s) is
+a desktop measurement only**. No Safari disconnect retest remains pending. For
+future regressions, load the updated page while the server runs, leave it open
+in the foreground, stop the server and check the same three visible outcomes.
 This implements recorded-viewing only; physical-race control, phone latency,
 classroom acceptance and future physical-live integration are not established.
 
@@ -525,12 +528,14 @@ Task 8 verification on 2026-12-05:
   player, full-video export or live-display run is claimed here.
 - **Pending:** independent blind human annotation review, physical adapter and
   calibration, agreed actual-track lane/lap rules and timing, Task 9 recording/
-  CSV synchronization, real phone usability and classroom acceptance. C's known
+  CSV synchronization and classroom acceptance. Phone usability was pending at
+  Task 8; subsequent SRS-07 acceptance is recorded in W above. C's known
   wrong-road selection remains a visible limitation, not a passed semantic test.
 
 Task 8 is complete with these procedures usable and traceable. Task 9 is now in
 progress for recorded-analysis infrastructure; actual physical races have not
-started. The phone viewer's display/refresh/Replay are owner-confirmed; only its
-updated disconnect indicator awaits Safari retesting.
+started. SRS-07 acceptance **Passed for iPhone 17 / Safari**, based on the owner's
+viewing, refresh, Replay and successful disconnect retest; phone delay was not
+measured precisely.
 Recorded-race results and limits are tracked in
 [run recording](RUN_RECORDING.md), separately from the historical Task 8 checks above.
