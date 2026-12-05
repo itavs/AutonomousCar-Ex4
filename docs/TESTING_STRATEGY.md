@@ -80,7 +80,7 @@ not completion of those requirements.
 | SRS-04 | [P-A/P-B](#p-preliminary-handover-demonstrations): both preliminary demonstrations | Videos/browser and player | Lecturer can see live analysis and separate closed-loop simulation, with commands and limitations explained | Baseline technical demonstrations; current live lecturer acceptance/car-handover record **planned** |
 | SRS-05 | [R](#r-trackside-physical-race-acceptance): strict physical passing lap | Car + actual track + continuous evidence | One complete physical lap strictly <60 s, staying in lane throughout; unresolved boundary events do not establish a pass | **Planned**; simulated <60 s is supporting loop evidence only |
 | SRS-06 | [R](#r-trackside-physical-race-acceptance): laps in 60 s and departures | Same physical setup | Count complete laps by end of agreed 60 s window, record departures and raw/qualified counts; maximize qualified count | **Planned**; Task 7's three simulated circuits are not physical race results |
-| SRS-07 | [W](#w-smartphone-web-application): read-only recorded-FPV web view | LAN server + actual phone | Frame-matched center/commands readable; join/refresh/replay do not repeat or influence analysis; no physical control | [Implementation desktop-tested](PHONE_VIEWER.md); actual-phone acceptance **Pending** owner report |
+| SRS-07 | [W](#w-smartphone-web-application): read-only recorded-FPV web view | LAN server + actual phone | Readable viewing/refresh/Replay; independent connection-loss notice; no influence on analysis or physical control | Owner confirmed viewing/refresh/Replay on iPhone 17/Safari; only the updated disconnect indicator **Pending Safari retest**; [evidence](PHONE_VIEWER.md) |
 | SRS-08 | [V](#v-video-quality-and-reference-review), [B](#b-repeated-two-domain-benchmark), [A](#a-documentation-usability-and-final-results-review): tuning/benchmark reproducibility | Source, player and three videos | Frozen profiles/split, correct denominators, documented accept/reject cycle, both domains reproduce under same conditions | Baseline Task 7; numeric results and rejected tuning experiment committed; independent labels/new-track validation pending |
 | SRS-09 | [A](#a-documentation-usability-and-final-results-review): this strategy | Source/documents | All 14 IDs mapped to executable commands or explicit planned manual scenarios, with prerequisites, criteria and evidence states | **Now:** trace/link review and focused route checks; physical execution is not required to finish strategy definition |
 | SRS-10 | [E](#e-task-9-recording-acceptance): original/overlay/CSV for each race | Recorded-analysis bundles now; future physical recorder | Same run identity, one-to-one frame/PTS alignment and explicit command provenance at source presentation cadence, no silent gaps/duplicates | [Recorded-analysis infrastructure](RUN_RECORDING.md) implemented/tested; actual physical races and dispatch synchronization **planned** |
@@ -115,6 +115,16 @@ Ten Task 9 checks additionally cover recorded bundles, VFR/INVALID CSV and delib
 artifact/row/time/command corruption; see [run recording](RUN_RECORDING.md).
 Six phone-view checks cover independent viewer lifecycles, cached frame metadata,
 read-only routes and LAN address selection; see [phone viewer](PHONE_VIEWER.md).
+After changes to the browser client, also run its six deterministic watchdog
+checks with Node.js (development only, no application dependency):
+
+```powershell
+node video_overlay/test_phone_client.mjs
+```
+
+These cover indefinitely pending fetch/image requests, normal completion,
+recovery and stale callbacks. Follow W's real server-stop check too; a fake
+clock does not establish actual browser/device timing.
 
 ## S: Simulation regression
 
@@ -446,16 +456,23 @@ the producer or send physical commands. The role is now selected, not TBD.
 **Desktop evidence:** A's 893 frames were analyzed once and all decisions matched
 the previous verified A bundle. Desktop browser checks covered join midway,
 refresh, completion, late auto-replay, Replay and narrow 390/320 CSS-pixel layouts;
-the six synthetic phone tests passed. No physical phone/Wi-Fi reachability or
-mobile-browser acceptance has yet been demonstrated.
+the six synthetic phone tests passed. The subsequent **owner report** confirmed
+the display, refresh and Replay on iPhone 17/Safari, but after Ctrl+C the phone
+froze without a message. Those accepted functions remain accepted.
 
-**Owner phone acceptance - Pending:** open the printed URL from a real phone on
-the same Wi-Fi. Check that frames/center/requests and each detection status are
-readable, values match the displayed frame, refresh/midway join do not reset
-analysis, late opening/replay works, and stopping the computer shows disconnection.
-Retain phone model/browser, network setup, any manual firewall step, recording/
-screenshots and observed result. The user must report this check before SRS-07
-is labeled device-accepted. Troubleshooting is in the linked instructions.
+**Disconnect fix:** heartbeat polling no longer waits for images/replay. Requests
+have 1.5 s deadlines; an independent watchdog shows a sticky loss banner after
+3 s without a healthy server response. Video completion alone remains healthy
+and keeps Replay available. Stopping the actual owned server process without
+a shutdown message produced a visible banner in 2.881 s in the final desktop
+check, retaining the last frame and disabling Replay. A first check measured
+2.827 s. See [measurement scope](PHONE_VIEWER.md) and client tests above.
+
+**Only the new Safari disconnect indicator is Pending:** load the updated page
+while the computer server is running, keep Safari in the foreground, then stop
+the server with Ctrl+C without refreshing the phone page. Expect a readable loss
+notice with the last frame still shown; report the observed delay. Actual Safari
+latency has not been measured by the agent; desktop timings are not phone evidence.
 This implements recorded-viewing only; physical-race control, phone latency,
 classroom acceptance and future physical-live integration are not established.
 
@@ -513,6 +530,7 @@ Task 8 verification on 2026-12-05:
 
 Task 8 is complete with these procedures usable and traceable. Task 9 is now in
 progress for recorded-analysis infrastructure; actual physical races have not
-started. The phone viewer is implemented separately with device acceptance Pending.
+started. The phone viewer's display/refresh/Replay are owner-confirmed; only its
+updated disconnect indicator awaits Safari retesting.
 Recorded-race results and limits are tracked in
 [run recording](RUN_RECORDING.md), separately from the historical Task 8 checks above.

@@ -11,9 +11,11 @@ p{line-height:1.4;margin:6px 0 12px}.muted{color:#bdcbdc;font-size:14px}
 canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;background:#080d14;border-radius:6px}
 button{min-height:44px;padding:9px 16px;font:inherit;font-weight:600;border:0;border-radius:6px;background:#b7dbff;color:#102034}
 button:disabled{opacity:.5}#phase{min-height:24px;margin-top:12px}footer{margin-top:14px;font-size:13px;color:#bdcbdc}
+#connection{position:sticky;top:8px;z-index:2;padding:12px;border:2px solid #ff9999;border-radius:6px;background:#50252b;color:#fff;font-weight:700}
 </style></head><body><main>
 <h1>Recorded FPV analysis</h1>
 <p class="muted">Recorded car video analyzed on this computer. Viewing only; no physical actuation.</p>
+<p id="connection" role="status" aria-live="assertive" hidden></p>
 <div id="values"><div><span>Detection</span><strong id="status">WAITING</strong></div><div><span>Wheel request</span><strong id="wheel">N/A</strong></div><div><span>Speed request</span><strong id="speed">0.0%</strong></div></div>
 <canvas id="view" width="960" height="540" role="img" aria-label="Recorded FPV with estimated lane center and proposed commands"></canvas>
 <p id="frame" class="muted">Waiting for the first analyzed frame.</p>
@@ -22,33 +24,65 @@ button:disabled{opacity:.5}#phase{min-height:24px;margin-top:12px}footer{margin-
 <footer>Yellow/orange: estimated center; PARTIAL includes inferred evidence. INVALID has no valid center. Wheel 50% = straight; Speed is forward demand, not measured velocity.</footer>
 </main><script>
 const byId=id=>document.getElementById(id);
-let mode='joining',shown=-1,serial=0,replaySerial=0,finished=false;
-async function json(path){const r=await fetch(path,{cache:'no-store'});if(!r.ok)throw Error('Connection unavailable');return r.json();}
+const REQUEST_TIMEOUT_MS=1500,CONNECTION_STALE_MS=3000;
+let mode='joining',shown=-1,serial=0,replaySerial=0,online=false,rendering=false;
+let lastHealthy=performance.now();
+async function json(path){
+ const controller=new AbortController();let timer;
+ try{return await Promise.race([
+  fetch(path,{cache:'no-store',signal:controller.signal}).then(r=>{if(!r.ok)throw Error('Server unavailable');return r.json();}),
+  new Promise((resolve,reject)=>{timer=setTimeout(()=>{controller.abort();reject(Error('Request timed out'));},REQUEST_TIMEOUT_MS);})
+ ]);}finally{clearTimeout(timer);controller.abort();}
+}
+function connectionLost(){
+ if(!byId('connection').hidden)return;
+ online=false;serial++;replaySerial++;mode='joining';byId('replay').disabled=true;
+ const banner=byId('connection');banner.textContent=shown>=0?'Connection lost — last frame shown':'Connection lost — waiting for the computer';
+ banner.dataset.lostAtMs=String(Date.now());banner.hidden=false;
+ byId('phase').textContent='Reconnect to the computer to resume viewing.';
+}
+function checkConnection(){if(performance.now()-lastHealthy>=CONNECTION_STALE_MS)connectionLost();}
 function show(frame){const ticket=++serial;return new Promise((resolve,reject)=>{
- const image=new Image();image.onload=()=>{if(ticket===serial){const canvas=byId('view');
- canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;canvas.getContext('2d').drawImage(image,0,0);canvas.dataset.frame=frame.index;
- byId('status').textContent=frame.status;byId('status').dataset.state=frame.status;
- byId('wheel').textContent=frame.wheel===null?'N/A':frame.wheel+'%';byId('speed').textContent=frame.speed+'%';
- byId('frame').textContent='Frame '+frame.index+' · t='+frame.time_s.toFixed(3)+' s';shown=frame.index;}resolve();};
- image.onerror=()=>reject(Error('Frame unavailable; reconnecting…'));image.src='/frame/'+frame.index+'.jpg';});}
-async function replay(){const generation=++replaySerial;mode='replay';serial++;
- try{const frames=await json('/timeline');if(!frames.length)return;
- byId('phase').textContent='Replay of analyzed recording — analysis is not running again.';
- const start=performance.now();for(const frame of frames){if(generation!==replaySerial)return;
- await new Promise(resolve=>setTimeout(resolve,Math.max(0,start+1000*(frame.time_s-frames[0].time_s)-performance.now())));
- if(generation!==replaySerial)return;await show(frame);}
- const last=frames[frames.length-1];await new Promise(resolve=>setTimeout(resolve,Math.max(0,start+1000*(last.time_s+last.duration_s-frames[0].time_s)-performance.now())));
- if(generation===replaySerial){mode='ended';byId('phase').textContent='Replay finished. Replay again here, or restart analysis from the computer.';}
- }catch(e){mode='ended';byId('phase').textContent=e.message+' Keep the computer command running.';}}
+ const image=new Image();let timer;
+ const cleanup=()=>{clearTimeout(timer);image.onload=null;image.onerror=null;};
+ image.onload=()=>{cleanup();if(ticket===serial&&online){const canvas=byId('view');
+  canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;canvas.getContext('2d').drawImage(image,0,0);canvas.dataset.frame=frame.index;
+  byId('status').textContent=frame.status;byId('status').dataset.state=frame.status;
+  byId('wheel').textContent=frame.wheel===null?'N/A':frame.wheel+'%';byId('speed').textContent=frame.speed+'%';
+  byId('frame').textContent='Frame '+frame.index+' · t='+frame.time_s.toFixed(3)+' s';shown=frame.index;}resolve();};
+ image.onerror=()=>{cleanup();reject(Error('Frame unavailable'));};
+ timer=setTimeout(()=>{cleanup();image.src='';reject(Error('Frame request timed out'));},REQUEST_TIMEOUT_MS);
+ image.src='/frame/'+frame.index+'.jpg';});}
+async function replay(){if(!online)return;const generation=++replaySerial;mode='replay';serial++;
+ try{const frames=await json('/timeline');if(generation!==replaySerial||!online)return;
+  if(!frames.length){mode='ended';return;}
+  byId('phase').textContent='Replay of analyzed recording — analysis is not running again.';
+  const start=performance.now();for(const frame of frames){if(generation!==replaySerial||!online)return;
+   await new Promise(resolve=>setTimeout(resolve,Math.max(0,start+1000*(frame.time_s-frames[0].time_s)-performance.now())));
+   if(generation!==replaySerial||!online)return;await show(frame);}
+  const last=frames[frames.length-1];await new Promise(resolve=>setTimeout(resolve,Math.max(0,start+1000*(last.time_s+last.duration_s-frames[0].time_s)-performance.now())));
+  if(generation===replaySerial&&online){mode='ended';byId('phase').textContent='Replay finished. Replay again here, or restart analysis from the computer.';}
+ }catch(e){if(generation===replaySerial&&online){mode='ended';byId('phase').textContent=e.message+'. Retry Replay while the server is available.';}}}
+async function updateView(state){if(!online)return;
+ if(state.phase==='failed'||state.phase==='stopped'){mode='ended';byId('phase').textContent=state.phase==='failed'?'Analysis failed on the computer: '+state.error:'Analysis stopped on the computer.';return;}
+ if(mode==='joining'&&state.phase==='complete'){replay();return;}
+ if((mode!=='joining'&&mode!=='analysis')||rendering)return;
+ mode='analysis';rendering=true;
+ try{if(state.latest&&state.latest.index!==shown)await show(state.latest);
+  if(!online||mode!=='analysis')return;
+  byId('phase').textContent=state.phase==='complete'?'Analysis finished. Replay the analyzed result below.':'Analyzing recorded video — showing the latest available analyzed frame.';
+  if(state.phase==='complete')mode='ended';
+ }catch(e){if(online)byId('phase').textContent=e.message+'; server connection is still being checked.';}
+ finally{rendering=false;}
+}
 byId('replay').onclick=replay;
-async function poll(){try{const state=await json('/state');finished=state.phase==='complete';byId('replay').disabled=!finished;
- if(state.phase==='failed'||state.phase==='stopped'){mode='ended';byId('phase').textContent=state.phase==='failed'?'Analysis failed on the computer: '+state.error:'Analysis stopped on the computer.';}
- else if(mode==='joining'&&finished){replay();}
- else if(mode==='joining'||mode==='analysis'){
- mode='analysis';if(state.latest&&state.latest.index!==shown)await show(state.latest);
- byId('phase').textContent=finished?'Analysis finished. Replay the analyzed result below.':'Analyzing recorded video — showing the latest available analyzed frame.';
- if(finished)mode='ended';}
- }catch(e){byId('phase').textContent='Connection lost. Keep the computer command running; reconnecting…';}
- setTimeout(poll,250);}
-poll();
+async function heartbeat(){try{const state=await json('/state');lastHealthy=performance.now();online=true;
+ byId('connection').hidden=true;byId('replay').disabled=state.phase!=='complete';updateView(state);
+ }catch(e){checkConnection();}finally{setTimeout(heartbeat,250);}}
+// Independent of fetch/image/replay promises: a hung TCP request cannot hide loss.
+setInterval(checkConnection,100);
+document.addEventListener('visibilitychange',checkConnection);
+window.addEventListener('pageshow',checkConnection);
+window.addEventListener('offline',connectionLost);
+heartbeat();
 </script></body></html>

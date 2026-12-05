@@ -4,7 +4,9 @@ The approved interface role is **viewing only**. A computer analyzes a recorded
 RC FPV video once; a phone on the same local network displays the estimated
 center and proposed Wheel/Speed. It neither drives a car nor controls analysis.
 This is the project's selected implementation of [SRS-07](SRS.md), not a new
-lecturer-prescribed interface. **Actual-phone acceptance is Pending.**
+lecturer-prescribed interface. The owner confirmed viewing, refresh and Replay
+on **iPhone 17 / Safari**. **Only the updated disconnect indicator awaits Safari
+retesting**; the original indicator failed that owner's shutdown check.
 
 ## Start on the computer
 
@@ -63,8 +65,23 @@ automatically replays cached analyzed frames from the start; a page that was
 already following production offers **Replay analyzed video**. This button is
 local to that viewer and does not run the analyzer again. To perform a genuinely
 new analysis, stop/restart the command on the computer. No phone control endpoint
-exists. Connection loss is shown explicitly and the page retries; it does not
-stop the producer. A producer error is shown as an analysis failure.
+exists. Connection loss retains the last frame and displays a prominent sticky
+**Connection lost — last frame shown** banner; Replay is disabled until the
+server is reachable again. A producer error is shown as an analysis failure.
+
+Normal video completion is different: the server still answers heartbeats and
+Replay stays available. A motionless last frame or a finished recording alone
+does not mean the server disconnected.
+
+The client checks `/state` independently of image loading/replay. JSON and image
+requests have 1.5-second deadlines; JSON uses both abort and an independent
+promise timeout. A separate 100 ms watchdog shows loss after **3 seconds without
+a successful state response**, even if a network request never settles. The
+banner is separate from playback messages, stale callbacks cannot clear it,
+and a successful heartbeat restores viewing. These are project UI timeouts,
+not lecturer thresholds or a physical real-time benchmark. Foreground browser
+timers are required for the short-time target; mobile browsers can suspend
+background pages. Returning to the page also checks connection freshness.
 
 Replay uses source presentation timestamps and the final frame's duration.
 A slow connection may slow viewing; no phone display-latency or real-time claim
@@ -136,25 +153,69 @@ Desktop checks performed on A, with the implementation based on `1428843`:
 The six new synthetic tests cover joining during production, no-viewer completion,
 refresh/replay without additional analysis, frame-specific INVALID/command metadata,
 read-only resource restrictions and private-adapter choice. They require no real
-video/player/phone. No physical phone, phone Wi-Fi reachability, mobile browser
-compatibility or end-to-end phone latency was verified. The known A/C perception
-errors remain; readable display is not an accuracy certificate.
+video/player/phone. Those initial checks did not include a physical phone; the
+subsequent owner report and disconnect-fix checks below update that evidence.
+End-to-end phone latency and other device/browser combinations are not established.
+The known A/C perception errors remain; readable display is not an accuracy certificate.
 
 ```powershell
 & .\.venv\Scripts\python.exe -m unittest evaluation.test_metrics simulation.test_controller simulation.test_autonomous video_overlay.test_io video_overlay.test_overlay run_recording.test_recording video_overlay.test_phone
 ```
 
-## Owner phone acceptance - Pending
+## Owner report and disconnect-fix verification
 
-After starting the command, the owner should report phone model/browser and:
+**Owner-reported physical device:** iPhone 17 with Safari, following delivery of
+`c6ce593`. The display looked correct; refresh and Replay worked. After Ctrl+C
+on the computer, the image froze without any disconnect message. Exact iOS/Safari
+versions and measured delay were not supplied. These are owner observations,
+not a claim that the agent independently tested that phone or every frame/state.
 
-1. Whether the printed LAN URL opens on the actual phone and frames arrive.
-2. Whether center, values and VALID/PARTIAL/INVALID are readable and stay aligned.
-3. Whether refreshing/joining midway works and a late opening/replay remains usable.
-4. Whether stopping the computer command clearly produces a disconnected state.
+The old client had no fetch/image deadline, waited for an image inside its state
+poll, and used one playback text field for errors and replay. Those code paths
+could suppress/delay a notice or overwrite it; the particular Safari network
+failure was not instrumented. The fix makes connection monitoring independent.
 
-Record any manual network/firewall step and the observed result. Until that
-report, SRS-07's implementation is desktop-tested and its **physical-device
-acceptance remains Pending**. Physical races remain Task 9 In progress;
-Tasks 10-11 remain Pending. This work neither implements physical driving nor
-performs the classroom demo.
+| New check | Result |
+|---|---|
+| Normal A completion with server running | Frame 892 remained displayed with no loss banner and Replay enabled. Refresh loaded cached playback and the Replay button worked. |
+| Actual abrupt server stop, open page | Stopped only the owned Python listener process, without a server end message. Loss banner appeared after **2.827 s** in the first check. |
+| Final sticky-banner build, actual abrupt stop | Banner appeared after **2.881 s**, last frame 553 remained, Replay was disabled, and reconnect guidance replaced the old playback message. |
+| Scrolled short viewport | At measured CSS 390x300, the final banner stayed inside the viewport (top about 8 px), rather than being hidden above the scroll position. |
+| Automated client behavior | Six deterministic JavaScript checks passed: normal completion, indefinitely pending requests, image stalls, healthy-server/image-error separation, recovery, and late callbacks. |
+| Existing regressions | All 43 Python checks passed; detector, commands, server processing and source video timing code are unchanged. |
+
+The two measured delays use the computer's wall clock: from `Stop-Process`
+returning after actual listener termination to the client's `Date.now()` timestamp
+when the loss banner is unhidden. Desktop in-app browser DOM and screenshots
+confirmed the message remained visible. These are foreground desktop results,
+not Safari/iPhone latency measurements; no server shutdown notification was used.
+Both full A runs still produced 893 analyzed frames. Test servers were stopped,
+and recordings/measurement artifacts remain local under ignored `runs/`.
+
+For the focused client checks (Node.js is only a development-test tool; the app
+still needs Python only):
+
+```powershell
+node video_overlay/test_phone_client.mjs
+```
+
+These tests run the actual inline client script in a fake DOM/clock with pending
+fetch/image promises. Node 24.22.3 was used; no browser/phone is controlled by that
+test. The real process-stop/browser checks above provide separate integration
+evidence.
+
+## Safari disconnect retest - Pending
+
+Viewing, refresh and Replay are accepted from the owner's iPhone 17/Safari
+report. **Only the new disconnect indicator remains Pending on that device.**
+
+1. Start the same computer command and refresh Safari **while the server is
+   running**, so the open page loads the updated script.
+2. Keep Safari visible with frames displayed, then press Ctrl+C on the computer.
+   Leave the existing phone page open; do not refresh it after stopping the server.
+3. Expect the loss banner in about 3 seconds after the last healthy reply, with
+   the last frame retained and Replay disabled. Report whether it appeared and
+   approximately how long it took.
+
+Physical races remain Task 9 In progress until the car and actual races are
+available; Tasks 10-11 remain Pending. This does not perform the classroom demo.

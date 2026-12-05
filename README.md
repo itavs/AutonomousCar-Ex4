@@ -87,7 +87,9 @@ See [video instructions, timing results and detection limitations](docs/VIDEO_OV
 Keep the command running. On a phone connected to the same Wi-Fi, open the
 `http://<LAN-IP>:8765/` URL printed in the terminal. It shows recorded-video
 analysis and proposed commands; the phone only views. Late openings can replay
-the cached result without repeating analysis. Actual-phone acceptance is Pending.
+the cached result without repeating analysis. The owner confirmed viewing,
+refresh and Replay on iPhone 17/Safari; only the updated disconnect banner awaits
+Safari retesting.
 See [connection choices, troubleshooting and the phone check](docs/PHONE_VIEWER.md).
 
 ## Record an FPV Analysis Run
@@ -124,11 +126,12 @@ With the pinned Python dependencies installed, run from the project root:
 
 All 43 checks should pass without a player, private videos or display.
 See [the testing strategy](docs/TESTING_STRATEGY.md) for setup, change-specific
-routes, all 14 requirements, known failures and pending phone/physical-race acceptance.
+routes, all 14 requirements, known failures and the remaining Safari-disconnect/physical-race checks.
 
 ## Open Technical Decisions
 The simulation infrastructure uses Python 3.12 and an adapted DonkeySim player.
 The simulation controller uses NumPy image thresholds and corridor following.
-Parameter tuning and the two-domain benchmark are defined. Real-video robustness, physical command calibration and
-the phone's physical-device acceptance remain open. The phone's approved role is
+Parameter tuning and the two-domain benchmark are defined. Real-video robustness
+and physical command calibration remain open. The phone's updated disconnect
+indicator awaits Safari retesting. The phone's approved role is
 read-only recorded-FPV viewing. The assignment does not prescribe its implementation.
