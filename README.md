@@ -2,7 +2,7 @@
 Real-time Autonomous Control of RC Cars
 
 ## Status and Source
-Tasks 1-4 are completed; tasks 5-11 are pending.
+Tasks 1-5 are completed; tasks 6-11 are pending.
 The official assignment is [I2SE_Exe4.docx.pdf](I2SE_Exe4.docx.pdf).
 
 ## Problem
@@ -51,8 +51,21 @@ from Git.
 ## Run the FPV Simulation
 See [simulation setup, smoke test, and measured results](docs/SIMULATION_SETUP.md).
 
+## Watch Autonomous Simulation Driving
+
+After simulation setup, run from the project root in PowerShell:
+
+```powershell
+& .\.venv\Scripts\python.exe -m simulation.autonomous --show
+```
+
+The car follows the simulated FPV images for 60 seconds, then opens a replay
+showing its estimated continuation and steering/throttle decisions.
+See [the method, checks and measured driving results](docs/AUTONOMOUS_DRIVING.md).
+
 ## Open Technical Decisions
 The simulation infrastructure uses Python 3.12 and an adapted DonkeySim player.
-The computer-vision library, driving algorithm, training approach, and smartphone
-interface responsibilities remain open design decisions. The assignment does
-not prescribe their implementation.
+The simulation controller uses NumPy image thresholds and corridor following.
+Transfer to real-car imagery, the training approach, and smartphone interface
+responsibilities remain open design decisions. The assignment does not prescribe
+their implementation.
