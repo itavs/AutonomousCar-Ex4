@@ -166,6 +166,26 @@ class TrackChecks(unittest.TestCase):
                                 'offset-loop': [{'metrics': reduced}], 'infield-bend': [{'error': 'no camera'}]},
                                1, laps_only=True)
         self.assertEqual([row['rank'] for row in ranking], [1, 1, 3, None])
+        self.assertIsNone(metric['third_in_lane_finish_s'])
+
+        # Skip the off-road second circuit and the finish just outside the window.
+        run['center_assessment']['completed_center_circuits'].insert(2, {
+            'elapsed_s': 45, 'sampled_center_inside': True, 'all_centers_inside_so_far': False})
+        third = run_metrics(run, [], 60)
+        self.assertEqual(third['third_in_lane_finish_s'], 60)
+        times = {'waveshare': (3, 60), 'offset-loop': (3, 55.001), 'short-loop': (3, 55.004),
+                 'infield-bend': (4, 59), 'sweeping-oval': (2, None)}
+        trials = {track: [{'metrics': dict(third, sampled_center_compliant_laps=count, third_in_lane_finish_s=t)}]
+                  for track, (count, t) in times.items()}
+        ranking = rank_results(trials, 1, laps_only=True)
+        self.assertEqual({r['track']: r['rank'] for r in ranking}, {
+            'infield-bend': 1, 'short-loop': 2, 'offset-loop': 2, 'waveshare': 4, 'sweeping-oval': 5})
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            write_report(folder, {'ranking': ranking, 'trials': trials, 'laps_only': True, 'seconds': 60, 'repeats': 1})
+            page = (folder/'report.html').read_text(encoding='utf-8')
+            self.assertIn('<td>3</td><td>55.00 s</td>', page)
+            self.assertIn('<td>2</td><td>—</td>', page)
 
     def test_stopped_comparison_does_not_start_next_run_or_publish_ranking(self):
         def stop_during_drive(args):

@@ -57,7 +57,11 @@ laps and sampled vehicle-center containment.
 
 Click **Compare all 5 tracks** in the picker. The comparison runs one 60-second
 trial per layout in the background and displays the current track. At the end,
-the picker shows the count of in-lane laps per track. Equal counts share a rank.
+the picker and HTML report show the in-lane lap count and elapsed time from the
+start to the third in-lane finish. More laps rank first. For equal counts, the
+earlier third finish wins, compared to the displayed hundredth of a second.
+Equal times share a rank. Tracks with fewer than three in-lane laps show a dash
+and share a rank with others on the same count.
 The window includes an **Open Replay** button for every saved run and
 **Open report / Replay** for the full comparison report. **Stop run** ends the
 comparison after saving the evidence collected so far.
@@ -169,6 +173,7 @@ that re-evaluation uses the saved run's geometry version.
 
 The release check ran **Compare all 5 tracks** on Windows with Python 3.12.10
 and Infield Bend version 2. Each layout completed three laps in its 60-second
-trial, with zero outside center samples. All five shared first place. Infield
+trial, with zero outside center samples. Under the original count-only rule,
+all five shared first place. Infield
 Bend finished its third lap at 58.50 seconds. In Edge, each Replay played
 forward and its first-lap button displayed the recorded completion frame.

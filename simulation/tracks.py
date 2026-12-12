@@ -44,6 +44,10 @@ INFIELD_LAYOUT_VERSION = 2
 LEGACY_INFIELD_GEOMETRY = 'infield-bend-v1'
 
 
+def format_finish(seconds):
+    return '—' if seconds is None else f'{seconds:.2f} s'
+
+
 def track_configuration(config, track=DEFAULT_TRACK):
     """Return a per-run configuration without touching the default JSON/player."""
     if track not in TRACKS:

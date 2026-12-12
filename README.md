@@ -74,7 +74,8 @@ Choose a track and click **Start selected track**. After **Exit** in DonkeySim,
 the picker is ready for another run. Use **Open report / Replay** to view the saved run.
 
 Click **Compare all 5 tracks** in the picker to run one minute per track and see
-the lap ranking with a Replay button for each result. For a repeatability check
+the lap ranking with a Replay button for each result. Time from the start to the
+third in-lane finish breaks ties on lap count. For a repeatability check
 with three trials per track, use the CLI:
 
 ```powershell

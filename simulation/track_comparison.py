@@ -15,7 +15,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 from .prepare import DEFAULT_PLAYER, ROOT
-from .tracks import PROJECT_TRACKS, TRACKS
+from .tracks import PROJECT_TRACKS, TRACKS, format_finish
 
 LAP_SCOPE = ('Ranks this controller on the five project layouts using completed laps with its '
              'sampled vehicle center in the painted road. Physical racing requires separate validation.')
@@ -77,6 +77,8 @@ def run_metrics(summary, records, seconds):
     completions = assessment.get('completed_center_circuits')
     laps = [lap for lap in (completions or []) if lap['elapsed_s'] <= seconds]
     lap_times = [lap['elapsed_s'] for lap in laps] if calibrated else None
+    in_lane_times = [lap['elapsed_s'] for lap in laps
+                     if lap.get('sampled_center_inside', lap.get('all_centers_inside_so_far', False))]
     return {
         'duration_s': summary['duration_s'], 'frames': len(records),
         'termination_reason': summary['termination_reason'], 'complete_no_reported_collision': complete,
@@ -87,8 +89,8 @@ def run_metrics(summary, records, seconds):
         'painted_center_outside_samples': assessment.get('centers_outside_asphalt') if calibrated else None,
         'geometric_lap_completion_times_s': lap_times,
         'sampled_center_compliant_laps': (
-            sum(lap.get('sampled_center_inside', lap.get('all_centers_inside_so_far', False)) for lap in laps)
-            if calibrated and assessment else None),
+            len(in_lane_times) if calibrated and assessment else None),
+        'third_in_lane_finish_s': in_lane_times[2] if calibrated and len(in_lane_times) >= 3 else None,
         'first_lap_under_60_with_sampled_center_inside': (
             bool(completions and completions[0]['elapsed_s'] < 60
                  and completions[0]['all_centers_inside_so_far']) if calibrated else None),
@@ -102,6 +104,8 @@ def rank_results(tracks, repeats, *, laps_only=False):
     compare_laps = all(TRACKS[track]['painted_assessment'] for track in tracks)
     if laps_only and not compare_laps:
         raise ValueError('Lap ranking requires measured road geometry for every track.')
+    if laps_only and repeats != 1:
+        raise ValueError('The minute ranking requires one trial per track.')
     for track, trials in tracks.items():
         if len(trials) != repeats:
             raise ValueError('Incomplete comparison: every track needs every planned repeat.')
@@ -113,8 +117,15 @@ def rank_results(tracks, repeats, *, laps_only=False):
         measured_laps = [m.get('sampled_center_compliant_laps') if m else None for m in metrics]
         laps = [count or 0 for count in measured_laps]
         if laps_only:
-            # Missing results rank after measured zeroes. Equal lap counts share a rank.
-            key = (any(count is not None for count in measured_laps), min(laps), statistics.median(laps))
+            finish = metrics[0].get('third_in_lane_finish_s') if metrics[0] else None
+            if metrics[0] and 'third_in_lane_finish_s' not in metrics[0]:
+                # Older comparisons recorded all finishes but only a count of compliant laps.
+                finishes = metrics[0].get('geometric_lap_completion_times_s') or []
+                if len(finishes) == measured_laps[0] and len(finishes) >= 3:
+                    finish = finishes[2]
+            # Use the displayed precision so equal displayed times share a rank.
+            key = (measured_laps[0] is not None, laps[0], finish is not None,
+                   -round(finish, 2) if finish is not None else 0)
         elif compare_laps:
             key = (min(laps), statistics.median(laps), *key)
         ranking.append({'track': track, 'name': TRACKS[track]['name'],
@@ -124,6 +135,8 @@ def rank_results(tracks, repeats, *, laps_only=False):
                         'median_moving_fraction': statistics.median(fractions),
                         'compliant_laps_per_attempt': laps if compare_laps else None,
                         'sort_key': list(key)})
+        if laps_only:
+            ranking[-1]['third_in_lane_finish_s'] = finish
     ranking.sort(key=lambda row: tuple(row['sort_key']), reverse=True)
     previous = None
     for index, row in enumerate(ranking, 1):
@@ -165,7 +178,10 @@ def write_report(output, result):
             else:
                 details.append(f'<li>Run {i}: {escape(trial["error"])}</li>')
         count = trials[0].get('metrics', {}).get('sampled_center_compliant_laps') if laps_only else None
-        lap_cell = f'<td>{count if count is not None else "Unavailable"}</td>' if laps_only else ''
+        lap_cell = ''
+        if laps_only:
+            finish = format_finish(row.get('third_in_lane_finish_s'))
+            lap_cell = f'<td>{count if count is not None else "Unavailable"}</td><td>{finish}</td>'
         rows.append(f'<tr><td>{row["rank"] if row["rank"] is not None else "—"}</td><td>{escape(row["name"])}</td>{lap_cell}'
                     f'<td>{row["completed_windows"]}/{row["planned_repeats"]}</td>'
                     f'<td>{100*row["worst_moving_fraction"]:.1f}%</td>'
@@ -179,9 +195,10 @@ def write_report(output, result):
     rank_rule = ('Sort by the fewest in-lane laps across repeats, then median in-lane laps. '
                  'The full-window fraction and moving coverage break ties.' if compare_laps else
                  'Sort by full-window fraction, then worst and median moving-control coverage.')
-    lap_column = '<th>Laps in 60 s</th>' if laps_only else ''
+    lap_column = '<th>Laps in 60 s</th><th>Time to 3rd in-lane lap</th>' if laps_only else ''
     if laps_only:
-        rank_rule = 'Tracks with the same number of in-lane laps in the 60-second window share a rank.'
+        rank_rule = ('Equal lap counts are ranked by elapsed time from the start to the third in-lane finish, '
+                     'fastest first. Equal times to 0.01 s share a rank, as do equal counts below three.')
     page = f'''<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Ex4 track comparison</title><style>
@@ -264,6 +281,8 @@ def compare(args):
     for row in result['ranking']:
         laps = row['compliant_laps_per_attempt']
         lap_result = f'in-lane laps {laps}; ' if laps is not None else ''
+        if laps_only:
+            lap_result += f'time to 3rd in-lane lap {format_finish(row["third_in_lane_finish_s"])}; '
         print(f'{row["rank"]}. {row["name"]}: {row["completed_windows"]}/{row["planned_repeats"]} full moving windows; '
               f'{lap_result}median moving coverage {100*row["median_moving_fraction"]:.1f}%', flush=True)
     if args.show:
@@ -283,6 +302,6 @@ if __name__ == '__main__':
     parser.add_argument('--output', type=Path, default=ROOT/'runs'/('track-comparison-'+time.strftime('%Y%m%d-%H%M%S')))
     parser.add_argument('--show', action='store_true', help='Open the comparison HTML after every attempt finishes.')
     parser.add_argument('--visible', action='store_true', help='Show each DonkeySim player while running.')
-    parser.add_argument('--laps-only', action='store_true', help='Rank single 60-second project-track trials by in-lane laps only.')
+    parser.add_argument('--laps-only', action='store_true', help='Rank single 60-second trials by in-lane laps, then time to the third in-lane finish.')
     parser.add_argument('--stop-file', type=Path, help='Stop the comparison when the launcher requests it.')
     compare(parser.parse_args())

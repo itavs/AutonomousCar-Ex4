@@ -13,7 +13,7 @@ import tkinter as tk
 from tkinter import ttk
 import uuid
 
-from .tracks import PROJECT_TRACKS
+from .tracks import PROJECT_TRACKS, format_finish
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -159,24 +159,24 @@ class TrackPicker:
         for widget in self.ranking_panel.winfo_children():
             widget.destroy()
         self.ranking_panel.pack(fill='x', pady=(12, 0))
-        for column, title in enumerate(('Rank', 'Track', 'In-lane laps', 'Replay')):
+        for column, title in enumerate(('Rank', 'Track', 'In-lane laps', 'Time to 3rd in-lane lap', 'Replay')):
             ttk.Label(self.ranking_panel, text=title, font=('Segoe UI', 10, 'bold')).grid(row=0, column=column, sticky='w', padx=8)
         self.ranking_panel.columnconfigure(1, weight=1)
         for index, row in enumerate(result['ranking'], 1):
             trial = result['trials'][row['track']][0]
             count = trial.get('metrics', {}).get('sampled_center_compliant_laps')
             values = (row['rank'] if row['rank'] is not None else '—', row['name'],
-                      count if count is not None else 'Unavailable')
+                      count if count is not None else 'Unavailable', format_finish(row.get('third_in_lane_finish_s')))
             for column, value in enumerate(values):
                 ttk.Label(self.ranking_panel, text=value).grid(row=index, column=column, sticky='w', padx=8, pady=3)
             replay = self.output/trial['output']/'report.html'
             if replay.is_file():
                 ttk.Button(self.ranking_panel, text='Open Replay', command=lambda path=replay: self.open_report(path)).grid(
-                    row=index, column=3, padx=8, pady=3)
+                    row=index, column=4, padx=8, pady=3)
         if any(row['rank'] is None for row in result['ranking']):
             self.status.set('Comparison finished with unavailable results. Open the report for details.')
         else:
-            self.status.set('Comparison complete. Equal lap counts share a rank. Open a Replay to watch a run.')
+            self.status.set('Comparison complete. For equal lap counts, the earlier third in-lane finish ranks higher.')
 
     def stop(self):
         if self.process is not None:
