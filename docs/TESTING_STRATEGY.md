@@ -14,7 +14,7 @@ output directory each time; preserve failures as well as successes.
 
 | When | Run | Required resources | Read first |
 |---|---|---|---|
-| Ordinary small change | [Q: quick checks](#q-quick-checks) plus review changed documentation links | Source and installed Python dependencies only | `OK` and all 43 tests; no skipped/unexpected failures |
+| Ordinary small change | [Q: quick checks](#q-quick-checks) plus review changed documentation links | Source and installed Python dependencies only | `OK` and all 55 tests; no skipped/unexpected failures |
 | Simulation/controller/runtime/track change | Q, [S](#s-simulation-regression); [L](#l-loss-freshness-and-shutdown) when lifecycle/loss handling changes | Prepared player; no private videos | Nine smoke PASS checks, image-only continuous driving, expected end reason |
 | Real-video detection/command change | Q, [V](#v-video-quality-and-reference-review), [T](#t-full-video-timing-and-export) | Three original videos; browser for live viewing | Coverage, error **and** wrong-road examples, then live/export timing |
 | Video I/O, timestamps, rendering or preview change | Q, V, T | Three videos and browser; no player | Every frame/PTS/duration, INVALID rendering, lag and playback |
@@ -94,10 +94,10 @@ not completion of those requirements.
 Recommended everyday command, after dependency setup:
 
 ```powershell
-& .\.venv\Scripts\python.exe -m unittest evaluation.test_metrics simulation.test_controller simulation.test_autonomous video_overlay.test_io video_overlay.test_overlay run_recording.test_recording video_overlay.test_phone
+& .\.venv\Scripts\python.exe -m unittest evaluation.test_metrics simulation.test_controller simulation.test_autonomous simulation.test_tracks video_overlay.test_io video_overlay.test_overlay run_recording.test_recording video_overlay.test_phone
 ```
 
-Success: exit code 0, `Ran 43 tests`, `OK`. The tests use generated small images
+Success: exit code 0, `Ran 55 tests`, `OK`. The tests use generated small images
 and videos plus committed numeric references. No player launch, real video,
 display, phone, car or old `runs/` content is required. They cover image-to-command
 direction, one-border inference/conflict/loss, fresh-feed states, actual loop
@@ -115,6 +115,10 @@ Ten Task 9 checks additionally cover recorded bundles, VFR/INVALID CSV and delib
 artifact/row/time/command corruption; see [run recording](RUN_RECORDING.md).
 Six phone-view checks cover independent viewer lifecycles, cached frame metadata,
 read-only routes and LAN address selection; see [phone viewer](PHONE_VIEWER.md).
+Twelve track-selection and comparison checks cover configuration isolation, failed
+attempts, motion, ties, the 60-second lap cutoff, cancellation, painted layouts and historical geometry. See the
+[track comparison](SIMULATION_TRACKS.md) for the optional simulation diagnostic.
+Route B remains the frozen Task 7 benchmark.
 After changes to the browser client, also run its six deterministic watchdog
 checks with Node.js (development only, no application dependency):
 

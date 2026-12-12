@@ -64,6 +64,25 @@ The car follows the simulated FPV images for 60 seconds, then opens a replay
 showing its estimated continuation and steering/throttle decisions.
 See [the method, checks and measured driving results](docs/AUTONOMOUS_DRIVING.md).
 
+Open the desktop track picker before starting DonkeySim:
+
+```powershell
+& .\.venv\Scripts\python.exe -m simulation.launcher
+```
+
+Choose a track and click **Start selected track**. After **Exit** in DonkeySim,
+the picker is ready for another run. Use **Open report / Replay** to view the saved run.
+
+Click **Compare all 5 tracks** in the picker to run one minute per track and see
+the lap ranking with a Replay button for each result. For a repeatability check
+with three trials per track, use the CLI:
+
+```powershell
+& .\.venv\Scripts\python.exe -m simulation.track_comparison --show
+```
+
+See [track choices, lap ranking and measured results](docs/SIMULATION_TRACKS.md).
+
 ## Process Recorded RC FPV Video
 
 After installing `video_overlay/requirements.txt` in the local environment:
@@ -121,10 +140,10 @@ source/reference/prediction views. See [tuning, metrics, measured baseline and l
 With the pinned Python dependencies installed, run from the project root:
 
 ```powershell
-& .\.venv\Scripts\python.exe -m unittest evaluation.test_metrics simulation.test_controller simulation.test_autonomous video_overlay.test_io video_overlay.test_overlay run_recording.test_recording video_overlay.test_phone
+& .\.venv\Scripts\python.exe -m unittest evaluation.test_metrics simulation.test_controller simulation.test_autonomous simulation.test_tracks video_overlay.test_io video_overlay.test_overlay run_recording.test_recording video_overlay.test_phone
 ```
 
-All 43 checks should pass without a player, private videos or display.
+All 55 checks should pass without a player, private videos or display.
 See [the testing strategy](docs/TESTING_STRATEGY.md) for setup, change-specific
 routes, all 14 requirements, known failures, passed phone acceptance and pending physical-race checks.
 

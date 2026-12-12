@@ -14,7 +14,8 @@ import gymnasium as gym
 import gym_donkeycar
 from gym_donkeycar.envs.donkey_sim import DonkeyUnitySimContoller
 
-from .prepare import CONFIG
+from .prepare import CONFIG, variant_player
+from .tracks import DEFAULT_TRACK, track_configuration
 
 
 class CameraFeed:
@@ -34,7 +35,8 @@ class CameraFeed:
                     "image": handler.image_array.copy(),
                     "evaluation": {"pos": [handler.x, handler.y, handler.z],
                                    "yaw": handler.yaw, "cte": handler.cte,
-                                   "native_laps": handler.lap_count},
+                                   "native_laps": handler.lap_count,
+                                   "hit": getattr(handler, 'hit', None)},
                     "terminated": bool(handler.over),
                 }
                 self.condition.notify_all()
@@ -58,12 +60,14 @@ class CameraFeed:
 
 
 @contextmanager
-def player_session(player, output, show=False):
-    config = json.loads(CONFIG.read_text())
+def player_session(player, output, show=False, track=DEFAULT_TRACK):
+    config = track_configuration(json.loads(CONFIG.read_text()), track)
     if not player.is_file():
         raise RuntimeError("Run scripts/setup_simulation.ps1 first.")
     with socket.socket() as check:
         check.bind((config["host"], config["port"]))
+    if 'project_layout' in config:
+        player = variant_player(player, track)
     log = output / "unity.log"
     log.write_text("")
     startup = None
