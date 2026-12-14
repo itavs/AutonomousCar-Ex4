@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FPV latency clock</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; align-content: center;
+         text-align: center; color: white; background: #101418; font: 4vw system-ui }
+  output { font: bold 17vw monospace; color: #ffed8b }
+  p { margin: .5em }
+</style>
+<p>Elapsed milliseconds</p>
+<output id="time">00000000</output>
+<p>Keep the clock and camera preview side by side.</p>
+<script>
+  const clock = document.getElementById('time');
+  function tick(now) {
+    clock.textContent = String(Math.floor(now)).padStart(8, '0');
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+</script>
+</html>

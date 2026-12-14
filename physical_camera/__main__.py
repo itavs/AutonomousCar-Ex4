@@ -13,6 +13,7 @@ import uuid
 import cv2
 import numpy as np
 
+from .benchmark import Benchmark
 from .feed import CameraConfig, CameraFeed
 from .recording import CameraRecording
 
@@ -43,7 +44,7 @@ def preview(image, text, recording):
     return cv2.waitKey(1) in (27, ord('q'), ord('Q')) or cv2.getWindowProperty(WINDOW, cv2.WND_PROP_VISIBLE) < 1
 
 
-def run(config, seconds, output, headless, stop):
+def run(config, seconds, output, headless, stop, benchmark=None):
     clip = CameraRecording(output) if output else None
     if clip:
         print(f'Recording directory: {clip.directory}', flush=True)
@@ -52,11 +53,14 @@ def run(config, seconds, output, headless, stop):
     sequence = 0
     start = last_log = time.perf_counter()
     phase = None
+    reason = 'time_limit'
     try:
         with CameraFeed(config) as feed:
             while not stop.is_set() and (seconds is None or time.perf_counter()-start < seconds):
                 packet = feed.next(sequence, timeout=.05)
                 if packet is not None:
+                    if benchmark:
+                        benchmark.delivery.append((time.perf_counter()-packet['received'])*1000)
                     sequence = packet['sequence']
                     image = packet['image']
                     received_at = packet['received']
@@ -68,11 +72,20 @@ def run(config, seconds, output, headless, stop):
                     print(text, flush=True)
                     last_log = time.perf_counter()
                     phase = status['phase']
-                if not headless and preview(image, text, clip):
-                    break
-            stopped = time.perf_counter()
-            status = feed.status()
+                if not headless:
+                    quit_preview = preview(image, text, clip)
+                    if benchmark and packet is not None:
+                        benchmark.render.append((time.perf_counter()-received_at)*1000)
+                    if quit_preview:
+                        reason = 'preview_closed'
+                        break
+            if stop.is_set():
+                reason = 'interrupted'
+            stopped, status, first = feed.snapshot()
             final_text = describe(status, image, received_at)
+        if benchmark:
+            benchmark.save(config, status, start, stopped, first, image,
+                           reason if sequence else 'no_frames', seconds, headless)
         if not sequence:
             raise ValueError('No frames received. Check car Wi-Fi, URL and exclusive camera access.')
         print(final_text, flush=True)
@@ -94,10 +107,23 @@ def main():
     parser.add_argument('--read-ms', type=int, default=5000)
     parser.add_argument('--stale-s', type=float, default=1.)
     parser.add_argument('--retry-s', type=float, default=1.)
+    parser.add_argument('--mode', choices=('baseline', 'low-latency'), default='baseline')
+    parser.add_argument('--transport', choices=('tcp', 'udp'), help='Low-latency mode only. Defaults to TCP.')
+    parser.add_argument('--benchmark', action='store_true', help='Write local timing statistics. Defaults to 30 seconds.')
     parser.add_argument('--record', action='store_true', help='Save camera-only video under runs/.')
     parser.add_argument('--headless', action='store_true', help='Print metrics without a preview window.')
     parser.add_argument('--seconds', type=float, help='Wall time including connection attempts.')
     args = parser.parse_args()
+    if args.transport and args.mode == 'baseline':
+        parser.error('--transport requires --mode low-latency.')
+    if args.benchmark and args.record:
+        parser.error('Run preview benchmarks separately from recording.')
+    benchmark = None
+    if args.benchmark:
+        if args.seconds is None:
+            args.seconds = 30
+        name = datetime.now().strftime('%Y%m%d-%H%M%S-') + args.mode + '-' + uuid.uuid4().hex[:8]
+        benchmark = Benchmark(ROOT/'runs'/'camera-benchmarks'/(name+'.json'))
     if args.seconds is not None and (not math.isfinite(args.seconds) or args.seconds <= 0):
         parser.error('Use a finite positive duration.')
     output = None
@@ -107,8 +133,10 @@ def main():
     stop = threading.Event()
     previous = signal.signal(signal.SIGINT, lambda *_: stop.set())
     try:
-        config = CameraConfig(args.url, args.open_ms, args.read_ms, args.stale_s, args.retry_s)
-        run(config, args.seconds, output, args.headless, stop)
+        config = CameraConfig(args.url, args.open_ms, args.read_ms, args.stale_s, args.retry_s,
+                              args.mode, args.transport)
+        print(f'Receiver: {args.mode} | {config.transport or "OpenCV default"}')
+        run(config, args.seconds, output, args.headless, stop, benchmark)
     except Exception as exc:
         parser.exit(1, f'Camera session failed: {exc}\nPartial recordings are unverified.\n')
     finally:
