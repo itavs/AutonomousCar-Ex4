@@ -95,6 +95,13 @@ With the lecturer's clips available locally, try
 & .\.venv\Scripts\python.exe -m physical_camera.observe --detector board --video references/videos/4.mp4
 ```
 
+For [multi-distance observation, timing and the comparison gallery](docs/CONTINUATION.md),
+try the experimental observer on a compound bend. Control stays disabled.
+
+```powershell
+& .\.venv\Scripts\python.exe -m physical_camera.observe --detector continuation --video references/videos/8.mp4
+```
+
 ## Run the FPV Simulation
 See [simulation setup, smoke test, and measured results](docs/SIMULATION_SETUP.md).
 
@@ -191,8 +198,8 @@ With the pinned Python dependencies installed, run from the project root:
 ```
 
 All 55 checks should pass without a player, private videos or display.
-With camera dependencies installed, also run the 27 offline camera, observation and board checks
-using `& .\.venv\Scripts\python.exe -m unittest physical_camera.test_camera physical_camera.test_latency physical_camera.test_observe physical_camera.test_board evaluation.test_board`.
+With camera dependencies installed, also run the 37 offline camera, observation and board checks
+using `& .\.venv\Scripts\python.exe -m unittest physical_camera.test_camera physical_camera.test_latency physical_camera.test_observe physical_camera.test_board evaluation.test_board evaluation.test_continuation`.
 See [the testing strategy](docs/TESTING_STRATEGY.md) for setup, change-specific
 routes, all 14 requirements, known failures, passed phone acceptance and pending physical-race checks.
 
