@@ -87,6 +87,14 @@ Wheel/Speed on the right. Vehicle control is disabled. Press Q or Esc to exit.
 See [calibration, offline replay and performance](docs/LIVE_OBSERVATION.md).
 Physical track validation is pending.
 
+For continuous black borders and dashed black centers on white boards,
+use the [board detector and offline comparison](docs/BOARD_VISION.md).
+With the lecturer's clips available locally, try
+
+```powershell
+& .\.venv\Scripts\python.exe -m physical_camera.observe --detector board --video references/videos/4.mp4
+```
+
 ## Run the FPV Simulation
 See [simulation setup, smoke test, and measured results](docs/SIMULATION_SETUP.md).
 
@@ -183,8 +191,8 @@ With the pinned Python dependencies installed, run from the project root:
 ```
 
 All 55 checks should pass without a player, private videos or display.
-With camera dependencies installed, also run the 19 offline camera and observation checks
-using `& .\.venv\Scripts\python.exe -m unittest physical_camera.test_camera physical_camera.test_latency physical_camera.test_observe`.
+With camera dependencies installed, also run the 27 offline camera, observation and board checks
+using `& .\.venv\Scripts\python.exe -m unittest physical_camera.test_camera physical_camera.test_latency physical_camera.test_observe physical_camera.test_board evaluation.test_board`.
 See [the testing strategy](docs/TESTING_STRATEGY.md) for setup, change-specific
 routes, all 14 requirements, known failures, passed phone acceptance and pending physical-race checks.
 

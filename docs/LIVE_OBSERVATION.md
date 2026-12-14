@@ -21,6 +21,10 @@ window work. A timed session with no analyzed frames exits with an error.
 
 The left pane shows the unmarked image. The right pane uses the same frame.
 
+The default detector targets the original road videos. For a white board with
+black markings, add `--detector board` to live or file commands. Green rings
+then show center stroke candidates. See [offline evidence and limits](BOARD_VISION.md).
+
 | Mark | Interpretation |
 |---|---|
 | Cyan dots | Visible road boundaries on accepted rows. Clipped edges are omitted. |
