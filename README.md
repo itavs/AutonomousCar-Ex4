@@ -3,7 +3,8 @@ Real-time Autonomous Control of RC Cars
 
 ## Status and Source
 Tasks 1-8 are completed; task 9 is in progress; tasks 10-11 are pending.
-Task 9 recording infrastructure is in progress; physical races have not been performed.
+The car has arrived. The owner demonstrated a direct camera connection.
+The integrated camera tool awaits hardware verification. Physical races are pending.
 The official assignment is [I2SE_Exe4.docx.pdf](I2SE_Exe4.docx.pdf).
 
 ## Problem
@@ -24,7 +25,7 @@ We will develop the system through the official 11 tasks, covering requirements,
 a short simulation review, selection or construction of a suitable FPV
 simulation, video-based control, and integration with the physical RC car.
 
-Before receiving the car, we will demonstrate:
+The assignment specifies two preliminary demonstrations for car handover:
 
 - Real-time lane-center estimation and an overlay showing the lane center
   and required Wheel and Speed commands on car FPV video.
@@ -48,6 +49,19 @@ and aim to be accessible to students beyond computer science. Reverse driving is
 Progress will be tracked in [the roadmap](docs/ROADMAP.md).
 Reference videos will be kept locally in `references/videos/`, which is excluded
 from Git.
+
+## Preview the Physical Camera
+
+Connect the PC to the vehicle Wi-Fi, close other camera clients and run from the project root.
+Install the camera requirements once on a new environment.
+
+```powershell
+& .\.venv\Scripts\python.exe -m pip install -r physical_camera/requirements.txt
+& .\.venv\Scripts\python.exe -m physical_camera
+```
+
+Press Q or Esc to finish. Add `--record --seconds 20` to save a camera-only
+clip under `runs/`. See [camera checks, timing and offline analysis](docs/PHYSICAL_CAMERA.md).
 
 ## Run the FPV Simulation
 See [simulation setup, smoke test, and measured results](docs/SIMULATION_SETUP.md).
@@ -145,6 +159,8 @@ With the pinned Python dependencies installed, run from the project root:
 ```
 
 All 55 checks should pass without a player, private videos or display.
+With camera dependencies installed, also run the seven offline camera checks
+using `& .\.venv\Scripts\python.exe -m unittest physical_camera.test_camera`.
 See [the testing strategy](docs/TESTING_STRATEGY.md) for setup, change-specific
 routes, all 14 requirements, known failures, passed phone acceptance and pending physical-race checks.
 

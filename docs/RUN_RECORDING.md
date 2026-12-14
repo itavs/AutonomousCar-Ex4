@@ -223,7 +223,9 @@ foreach ($videoId in @('A','B','C')) {
 
 ## Physical-live integration and trackside instruction
 
-Only `recorded_analysis` is currently available. Before a genuine `physical_live`
+The [camera-only recorder](PHYSICAL_CAMERA.md) produces MP4 input for the
+existing `recorded_analysis` bundle. Its timing reflects receipt on the PC.
+Before a genuine `physical_live`
 run, connect and verify:
 
 - A live frame source with capture/presentation IDs, time base and explicit drop/
@@ -243,9 +245,9 @@ run, connect and verify:
 
 Link a frame to its decision ID, dispatch event/outcome and the exact decision
 drawn on its overlay; retain original timestamps and the clock map. None of these
-physical dispatch claims can be derived from this offline CSV. Car protocol,
-camera access, units, acknowledgement, latency and stopping behavior remain
-dependent on receiving/testing the actual car.
+physical dispatch claims can be derived from this offline CSV. The owner has
+verified standalone RTSP access. The integrated camera, control protocol,
+units, acknowledgement, latency and stopping behavior await hardware tests.
 
 **At the track, before launch:** confirm run ID/mode/configuration, free storage,
 live source and clock map, calibrated direction/neutral/forward/stop, successful
