@@ -1,0 +1,2 @@
+-r ../video_overlay/requirements.txt
+opencv-python==5.1.0.95
