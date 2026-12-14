@@ -3,8 +3,8 @@ Real-time Autonomous Control of RC Cars
 
 ## Status and Source
 Tasks 1-8 are completed; task 9 is in progress; tasks 10-11 are pending.
-The car has arrived. The owner demonstrated a direct camera connection.
-The integrated camera tool awaits hardware verification. Physical races are pending.
+The owner verified the OpenCV preview, reconnection and recording on the car.
+The experimental receiver and physical races await hardware testing.
 The official assignment is [I2SE_Exe4.docx.pdf](I2SE_Exe4.docx.pdf).
 
 ## Problem
@@ -62,6 +62,15 @@ Install the camera requirements once on a new environment.
 
 Press Q or Esc to finish. Add `--record --seconds 20` to save a camera-only
 clip under `runs/`. See [camera checks, timing and offline analysis](docs/PHYSICAL_CAMERA.md).
+
+Compare the baseline with experimental PyAV reception one session at a time.
+Use the [latency protocol and local clock](docs/PHYSICAL_CAMERA.md#compare-receivers)
+to measure camera-to-display delay.
+
+```powershell
+& .\.venv\Scripts\python.exe -m physical_camera --benchmark --mode baseline
+& .\.venv\Scripts\python.exe -m physical_camera --benchmark --mode low-latency --transport tcp
+```
 
 ## Run the FPV Simulation
 See [simulation setup, smoke test, and measured results](docs/SIMULATION_SETUP.md).
@@ -159,8 +168,8 @@ With the pinned Python dependencies installed, run from the project root:
 ```
 
 All 55 checks should pass without a player, private videos or display.
-With camera dependencies installed, also run the seven offline camera checks
-using `& .\.venv\Scripts\python.exe -m unittest physical_camera.test_camera`.
+With camera dependencies installed, also run the eleven offline camera checks
+using `& .\.venv\Scripts\python.exe -m unittest physical_camera.test_camera physical_camera.test_latency`.
 See [the testing strategy](docs/TESTING_STRATEGY.md) for setup, change-specific
 routes, all 14 requirements, known failures, passed phone acceptance and pending physical-race checks.
 

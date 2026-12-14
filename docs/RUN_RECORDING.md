@@ -246,8 +246,9 @@ run, connect and verify:
 Link a frame to its decision ID, dispatch event/outcome and the exact decision
 drawn on its overlay; retain original timestamps and the clock map. None of these
 physical dispatch claims can be derived from this offline CSV. The owner has
-verified standalone RTSP access. The integrated camera, control protocol,
-units, acknowledgement, latency and stopping behavior await hardware tests.
+verified integrated baseline RTSP capture, recovery and recording. The new
+receiver, control protocol, units, acknowledgement, end-to-end latency and
+stopping behavior await hardware tests.
 
 **At the track, before launch:** confirm run ID/mode/configuration, free storage,
 live source and clock map, calibrated direction/neutral/forward/stop, successful

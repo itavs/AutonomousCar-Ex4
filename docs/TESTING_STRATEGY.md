@@ -15,7 +15,7 @@ output directory each time; preserve failures as well as successes.
 | When | Run | Required resources | Read first |
 |---|---|---|---|
 | Ordinary small change | [Q: quick checks](#q-quick-checks) plus review changed documentation links | Source and installed Python dependencies only | `OK` and all 55 tests; no skipped/unexpected failures |
-| Camera adapter or capture change | Q plus [camera verification](PHYSICAL_CAMERA.md) | Camera dependencies for offline checks, car Wi-Fi for acceptance | Seven offline tests, fresh preview, recovery and verified clip on hardware |
+| Camera adapter or capture change | Q plus [camera verification](PHYSICAL_CAMERA.md) | Camera dependencies for offline checks, car Wi-Fi for acceptance | Eleven offline tests, fresh preview, recovery, verified clip and paired latency measurements |
 | Simulation/controller/runtime/track change | Q, [S](#s-simulation-regression); [L](#l-loss-freshness-and-shutdown) when lifecycle/loss handling changes | Prepared player; no private videos | Nine smoke PASS checks, image-only continuous driving, expected end reason |
 | Real-video detection/command change | Q, [V](#v-video-quality-and-reference-review), [T](#t-full-video-timing-and-export) | Three original videos; browser for live viewing | Coverage, error **and** wrong-road examples, then live/export timing |
 | Video I/O, timestamps, rendering or preview change | Q, V, T | Three videos and browser; no player | Every frame/PTS/duration, INVALID rendering, lag and playback |
@@ -358,8 +358,8 @@ proves physical passing. Hardware actuation is not part of P-A or P-B.
 
 ## H: Physical-car check before timed runs
 
-**Planned.** The car has arrived. The [camera-only tool](PHYSICAL_CAMERA.md)
-awaits hardware verification. No physical-control command exists
+**Planned.** The owner verified [baseline camera capture](PHYSICAL_CAMERA.md).
+Experimental receiver validation is pending. No physical-control command exists
 in this repository yet. Before racing, record the received model, protocol,
 camera/feed, calibration/adapter revision and available stop/connection-loss behavior.
 On an appropriate controlled test setup, send small known left/neutral/right
