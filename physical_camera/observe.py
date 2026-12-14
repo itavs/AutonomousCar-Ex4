@@ -49,6 +49,14 @@ def draw_estimate(view, observation, calibration):
         cv2.line(view, project(a, b), project(c, d), ORANGE if partial or inferred else YELLOW, 3)
     for col, row in getattr(result, 'marks', ()):
         cv2.circle(view, project(col, row), 4, (55, 220, 40), 2)
+    if hasattr(result, 'samples'):
+        for key, point in zip('NMF', result.samples):
+            px, py = project(*point)
+            cv2.circle(view, (px,py), 6, (255,255,255), 1)
+            cv2.putText(view, key, (px+6,py), 0, .45, (0,0,180), 2)
+        if result.extension:
+            cv2.arrowedLine(view, project(*result.marks[-1]), project(*result.samples[-1]),
+                            (60,50,230), 2)
 
 
 def render(observation, status, fps, calibration, replay):
@@ -82,6 +90,10 @@ def render(observation, status, fps, calibration, replay):
     if calibration.detector == 'board':
         cv2.putText(view, 'Board | green rings = dash candidates', (780, 52),
                     cv2.FONT_HERSHEY_SIMPLEX, .6, (55, 220, 40), 1, cv2.LINE_AA)
+    if result and calibration.detector == 'continuation':
+        cv2.putText(view, f'Road {result.direction} | Steering confidence '
+                    + ('high' if result.confidence[-1] else 'limited'),
+                    (765,52), 0,.6, ORANGE,1,cv2.LINE_AA)
     return view
 
 
@@ -149,7 +161,7 @@ def main():
     parser.add_argument('--max-age', type=float, default=.25, help='Maximum observation age in seconds.')
     parser.add_argument('--seconds', type=float)
     parser.add_argument('--headless', action='store_true')
-    parser.add_argument('--detector', choices=['original', 'board'], default='original')
+    parser.add_argument('--detector', choices=['original', 'board', 'continuation'], default='original')
     args = parser.parse_args()
     if args.seconds is not None and (not math.isfinite(args.seconds) or args.seconds <= 0):
         parser.error('Expected a finite positive duration.')
