@@ -1,7 +1,8 @@
 # Physical FPV camera
 
-Task 9 preparation. This tool reads video only. The OpenCV baseline passed
-the owner's stationary vehicle checks. The experimental mode awaits testing.
+Task 9 preparation. This tool reads video only. Preview, recording and
+benchmarks default to PyAV TCP. Use `--mode baseline` for the original OpenCV
+receiver or `--transport udp` for PyAV UDP. Run one client at a time.
 
 ## Owner-verified setup
 
@@ -14,7 +15,7 @@ timeouts. Playback at 1280×720 appeared stable. The stream **reported 30 FPS**.
 The owner subsequently verified the integrated OpenCV preview at approximately
 **25 measured FPS**, with stable delivery and no visible freezing. The feed
 recovered automatically after Wi-Fi reconnection. The owner estimated roughly
-500 ms of visual lag by eye. A timed camera-to-display measurement is pending.
+500 ms of visual lag by eye before the clock comparison below.
 An earlier failed recording attempt occurred while the PC was off the car Wi-Fi.
 
 ### Local recording audit
@@ -29,7 +30,40 @@ Neither packet loss nor acquisition timestamps can be inferred from these IDs.
 An independent local decode matched every saved timestamp at microsecond
 precision. Presentation lasted 18.489379 s including the final 22.475 ms,
 about 25.10 retained frames per second. The MP4 contains H.264 from our
-encoder. Source codec identification requires a live receiver report.
+encoder. All three subsequent live receiver reports also identified H.264.
+
+## Physical comparison
+
+The latest completed preview for each mode ran for 30.00–30.03 seconds
+including startup on the vehicle at 1280×720, H.264. Each opened once and
+ended live at the time limit with zero reception stalls over one second
+and zero reconnects. The software measured the following values.
+
+| Receiver | Startup ms | Received / consumed FPS | Received / consumed frames | Skipped | Delivery age median / p95 / max ms | Longest read gap ms |
+|---|---:|---:|---:|---:|---:|---:|
+| OpenCV baseline | 1508 | 24.18 / 22.51 | 726 / 676 | 50 | 0.83 / 5.28 / 29.31 | 78.57 |
+| PyAV TCP | 877 | 24.66 / 21.06 | 740 / 632 | 108 | 0.09 / 2.78 / 15.66 | 83.61 |
+| PyAV UDP | 830 | 24.68 / 21.12 | 741 / 634 | 107 | 0.11 / 4.45 / 32.75 | 100.36 |
+
+The owner compared a millisecond clock with its image in the vehicle preview.
+Approximate end-to-end observations were **790 ms for OpenCV, 177 ms for TCP
+and 176 ms for UDP**. Some digits were blurred. The estimated reduction
+from OpenCV to TCP was about 78%. The one-millisecond difference between
+transports is below the precision of this manual comparison.
+
+TCP was selected for ordered delivery, lower p95 pickup age and a shorter
+maximum reception gap than UDP. Both PyAV modes skipped more frames than
+OpenCV. Preview-return age peaked at 36.10 ms for OpenCV, 2507.76 ms for
+TCP and 1163.61 ms for UDP. These outliers include window event processing.
+The reports cannot establish the cause or exact screen freeze duration.
+Review responsiveness in longer trials before relying on this path for control.
+
+The other reports were a local no-frame diagnostic, a manually closed 10.99 s
+OpenCV preview and an earlier completed OpenCV trial lasting 32.79 s with
+a 2943.54 ms preview-return peak. One comparison per mode gives limited
+evidence about long-term stability. Physical Wi-Fi recovery and verified
+recording were demonstrated with OpenCV. The default TCP recording passed
+a separate local synthetic H.264 RTSP capture and offline bundle check.
 
 ## Compare receivers
 
@@ -84,18 +118,18 @@ Use `--headless` only for a separate processing-cost check.
 
 Prefer a repeatable reduction in visible delay with stable images, successful
 recovery and comparable gaps. Reject modes with corruption, frequent outages
-or growing delay. Retain the baseline if differences are within trial variation.
+or growing delay. Keep the current default when differences fall within trial variation.
 
 ### Receiver choices
 
-The default keeps OpenCV's FFmpeg transport negotiation and read timeouts.
+The baseline keeps OpenCV's FFmpeg transport negotiation and read timeouts.
 Both receivers use a background reader and a single latest-frame slot.
 This bounds application backlog. Camera encoding, transport buffering,
-demuxing, HEVC reference-frame reordering and decoding precede the read
+demuxing, codec reference-frame reordering and decoding precede the read
 timestamp. Small PC ages can coexist with large visual lag. Separating network
 and decode latency would require additional packet and source timing.
 
-The experimental receiver uses the existing PyAV dependency to apply options
+The default receiver uses the existing PyAV dependency to apply options
 per connection. It requests video only, limits probing to 128 KiB and
 250,000 microseconds of analysis, requests low-delay decoding and uses two
 slice threads to avoid frame-thread lookahead. It converts directly to RGB.
@@ -104,7 +138,7 @@ initial packets for decoder startup. FFmpeg's `nobuffer` flag targets initial
 analysis and could discard needed startup data. See [FFmpeg format options](https://ffmpeg.org/ffmpeg-formats.html)
 and [PyAV threading](https://pyav.org/docs/stable/cookbook/basics.html#threading).
 
-TCP is the first experimental choice for ordered delivery. Retransmission can
+TCP provides ordered delivery. Retransmission can
 delay later frames. UDP limits reordering to 32 packets with a 50 ms demux
 delay setting. Loss can cause corrupt pictures or gaps until a clean reference
 arrives. The adapter skips flagged corrupt data and reconnects after a read
@@ -120,7 +154,7 @@ On a fresh environment install the pinned camera dependencies once.
 & .\.venv\Scripts\python.exe -m unittest physical_camera.test_camera physical_camera.test_latency
 ```
 
-Expect eleven passing tests without a camera or simulator. Close the vendor
+Expect twelve passing tests without a camera or simulator. Close the vendor
 app and any earlier capture script. Reserve the single vehicle Wi-Fi connection
 for the PC. Check the Wi-Fi adapter with `ipconfig` if necessary.
 
@@ -209,4 +243,4 @@ durations with zero measured error. This exercise used a local video source.
 In a separate local loopback experiment, synthetic HEVC over RTSP reached
 the preview with OpenCV and both PyAV transports. Each three-second trial
 ran without a reconnect or a gap over one second. These tests establish
-local compatibility only. The vehicle comparison remains pending.
+local compatibility. The physical comparison above used H.264.

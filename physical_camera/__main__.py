@@ -107,7 +107,8 @@ def main():
     parser.add_argument('--read-ms', type=int, default=5000)
     parser.add_argument('--stale-s', type=float, default=1.)
     parser.add_argument('--retry-s', type=float, default=1.)
-    parser.add_argument('--mode', choices=('baseline', 'low-latency'), default='baseline')
+    parser.add_argument('--mode', choices=('baseline', 'low-latency'), default=CameraConfig.mode,
+                        help='Default: PyAV low-latency over TCP. Use baseline for OpenCV.')
     parser.add_argument('--transport', choices=('tcp', 'udp'), help='Low-latency mode only. Defaults to TCP.')
     parser.add_argument('--benchmark', action='store_true', help='Write local timing statistics. Defaults to 30 seconds.')
     parser.add_argument('--record', action='store_true', help='Save camera-only video under runs/.')

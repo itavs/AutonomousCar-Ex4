@@ -1,4 +1,4 @@
-"""Per-connection FFmpeg settings for the experimental RTSP receiver."""
+"""Per-connection FFmpeg settings for the PyAV RTSP receiver."""
 
 import time
 

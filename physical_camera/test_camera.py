@@ -44,7 +44,7 @@ class Source:
 
 class CameraTests(unittest.TestCase):
     def test_verified_backend_and_custom_timeouts(self):
-        config = CameraConfig('rtsp://example.invalid/live', 123, 456)
+        config = CameraConfig('rtsp://example.invalid/live', 123, 456, mode='baseline')
         with patch.object(cv2, 'VideoCapture') as capture:
             open_camera(config)
             capture.assert_called_once_with(config.url, cv2.CAP_FFMPEG, [
@@ -55,7 +55,7 @@ class CameraTests(unittest.TestCase):
 
     def test_latest_rgb_only_and_shutdown(self):
         source = Source(10)
-        with CameraFeed(CameraConfig(), lambda _: source) as feed:
+        with CameraFeed(CameraConfig(mode='baseline'), lambda _: source) as feed:
             try:
                 self.assertTrue(source.waiting.wait(2))
                 packet = feed.next(0)
@@ -91,7 +91,7 @@ class CameraTests(unittest.TestCase):
     def test_stop_interrupts_backoff_and_empty_session_fails(self):
         with patch.object(cv2, 'VideoCapture', return_value=Source(0, False)), redirect_stdout(io.StringIO()):
             with self.assertRaisesRegex(ValueError, 'No frames'):
-                run(CameraConfig(retry_s=60), .08, None, True, threading.Event())
+                run(CameraConfig(mode='baseline', retry_s=60), .08, None, True, threading.Event())
 
     def test_preview_and_recording_share_one_reader_across_disconnect(self):
         first, second = Source(1), Source(1)
@@ -112,7 +112,7 @@ class CameraTests(unittest.TestCase):
             with patch.object(cv2, 'VideoCapture', side_effect=[first, second]) as opener, \
                     patch('physical_camera.__main__.preview', side_effect=display), \
                     patch.object(cv2, 'destroyAllWindows'):
-                run(CameraConfig(retry_s=.03), 3, folder, False, threading.Event())
+                run(CameraConfig(mode='baseline', retry_s=.03), 3, folder, False, threading.Event())
             self.assertEqual(opener.call_count, 2)
             self.assertIn('320x180', shown[0])
             self.assertIn('received 2', shown[1])

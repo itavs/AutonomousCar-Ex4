@@ -80,6 +80,8 @@ and [the training/benchmark protocol](TRAINING_BENCHMARK.md). These implementati
 choices do not add lecturer requirements. The [Task 8 testing strategy](TESTING_STRATEGY.md)
 defines executable regressions and planned acceptance. SRS-07 acceptance passed
 on iPhone 17 / Safari. The [camera-only tool](PHYSICAL_CAMERA.md) supports
-preparation for SRS-10. The owner verified baseline capture on the vehicle.
-Recordings use PC receive time. Measured end-to-end latency, SRS-03 driving
-and SRS-10 race evidence remain pending.
+preparation for SRS-10. The owner compared all three receivers on the vehicle.
+The project selected PyAV TCP for preview and recording. The manual clock
+estimate of about 177 ms covers the visible camera path. Physical control-loop
+latency remains open. Recordings use PC receive time. SRS-03 driving and
+SRS-10 race evidence remain pending.

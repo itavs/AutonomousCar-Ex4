@@ -20,7 +20,7 @@ class CameraConfig:
     read_ms: int = 5000
     stale_s: float = 1.0
     retry_s: float = 1.0
-    mode: str = 'baseline'
+    mode: str = 'low-latency'
     transport: str | None = None
 
     def __post_init__(self):

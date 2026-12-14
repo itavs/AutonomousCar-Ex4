@@ -12,7 +12,7 @@ from unittest.mock import patch
 import av
 import numpy as np
 
-from .__main__ import run
+from .__main__ import main, run
 from .benchmark import Benchmark
 from .feed import CameraConfig, CameraFeed, open_camera
 from .test_camera import Source
@@ -36,9 +36,26 @@ def synthetic_hevc():
 
 
 class LatencyTests(unittest.TestCase):
+    def test_default_receiver_and_cli_modes(self):
+        self.assertEqual((CameraConfig().mode, CameraConfig().transport), ('low-latency', 'tcp'))
+        for options, mode, transport in [
+            ([], 'low-latency', 'tcp'),
+            (['--record'], 'low-latency', 'tcp'),
+            (['--benchmark'], 'low-latency', 'tcp'),
+            (['--transport', 'udp'], 'low-latency', 'udp'),
+            (['--record', '--mode', 'baseline'], 'baseline', None),
+        ]:
+            with self.subTest(options=options), patch('sys.argv', ['physical_camera', *options]), \
+                    patch('physical_camera.__main__.run') as start, redirect_stdout(io.StringIO()):
+                main()
+                config, _, output, _, _, benchmark = start.call_args.args
+                self.assertEqual((config.mode, config.transport), (mode, transport))
+                self.assertEqual(output is not None, '--record' in options)
+                self.assertEqual(benchmark is not None, '--benchmark' in options)
+
     def test_transport_and_hevc_decode(self):
         with self.assertRaises(ValueError):
-            CameraConfig(transport='udp')
+            CameraConfig(mode='baseline', transport='udp')
         for transport in ('tcp', 'udp'):
             config = CameraConfig(mode='low-latency', transport=transport, open_ms=1200, read_ms=650)
             with patch('av.open', return_value=synthetic_hevc()) as connect:
@@ -78,7 +95,7 @@ class LatencyTests(unittest.TestCase):
         self.assertTrue(second.released.is_set())
 
     def test_metrics_and_no_private_url(self):
-        config = CameraConfig(url='rtsp://private.invalid/test')
+        config = CameraConfig(url='rtsp://private.invalid/test', mode='baseline')
         status = dict(transport='backend default', codec=None, phase='STALE', attempts=2,
                       reconnects=1, received=5, stalls=1, max_gap_s=1.1, age_s=1.25)
         with tempfile.TemporaryDirectory() as folder, redirect_stdout(io.StringIO()):
