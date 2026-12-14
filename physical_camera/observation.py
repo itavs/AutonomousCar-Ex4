@@ -10,6 +10,7 @@ import numpy as np
 
 from video_overlay.analysis import Analysis, LaneAnalyzer
 from video_overlay.io import read_video
+from .board import BoardAnalyzer
 
 
 @dataclass(frozen=True)
@@ -17,8 +18,11 @@ class Calibration:
     center_x: float = .5
     top: float = 0.
     max_age: float = .25
+    detector: str = 'original'
 
     def __post_init__(self):
+        if self.detector not in ('original', 'board'):
+            raise ValueError('Unknown lane detector.')
         if not (.3 <= self.center_x <= .7 and 0 <= self.top <= .5 and 0 < self.max_age <= 1):
             raise ValueError('Use center-x 0.3–0.7, top 0–0.5 and max-age in (0, 1] seconds.')
 
@@ -70,7 +74,7 @@ class Observer:
         else:
             if (self.analyzer is None or self.attempt != attempt or self.shape != image.shape
                     or not 0 < received-self.previous <= self.calibration.max_age):
-                self.analyzer = LaneAnalyzer()
+                self.analyzer = BoardAnalyzer() if self.calibration.detector == 'board' else LaneAnalyzer()
             self.previous, self.attempt, self.shape = received, attempt, image.shape
             x, y, width, height = self.calibration.region(image)
             small = cv2.resize(image[y:y+height, x:x+width], (320, 180), interpolation=cv2.INTER_AREA)

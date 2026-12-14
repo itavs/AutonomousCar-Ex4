@@ -47,6 +47,8 @@ def draw_estimate(view, observation, calibration):
                 cv2.circle(view, project(right, row), 3, CYAN, -1)
     for (a, b, partial), (c, d, inferred) in zip(result.centers, result.centers[1:]):
         cv2.line(view, project(a, b), project(c, d), ORANGE if partial or inferred else YELLOW, 3)
+    for col, row in getattr(result, 'marks', ()):
+        cv2.circle(view, project(col, row), 4, (55, 220, 40), 2)
 
 
 def render(observation, status, fps, calibration, replay):
@@ -77,6 +79,9 @@ def render(observation, status, fps, calibration, replay):
         ('Vehicle axis', (1030, 110), REFERENCE),
     ]:
         cv2.putText(view, text, pos, cv2.FONT_HERSHEY_SIMPLEX, .62, color, 1, cv2.LINE_AA)
+    if calibration.detector == 'board':
+        cv2.putText(view, 'Board | green rings = dash candidates', (780, 52),
+                    cv2.FONT_HERSHEY_SIMPLEX, .6, (55, 220, 40), 1, cv2.LINE_AA)
     return view
 
 
@@ -144,12 +149,13 @@ def main():
     parser.add_argument('--max-age', type=float, default=.25, help='Maximum observation age in seconds.')
     parser.add_argument('--seconds', type=float)
     parser.add_argument('--headless', action='store_true')
+    parser.add_argument('--detector', choices=['original', 'board'], default='original')
     args = parser.parse_args()
     if args.seconds is not None and (not math.isfinite(args.seconds) or args.seconds <= 0):
         parser.error('Expected a finite positive duration.')
     stop = threading.Event()
     try:
-        calibration = Calibration(args.center_x, args.top, args.max_age)
+        calibration = Calibration(args.center_x, args.top, args.max_age, args.detector)
         if args.video:
             if not args.video.is_file():
                 parser.error('Choose an existing video file.')
