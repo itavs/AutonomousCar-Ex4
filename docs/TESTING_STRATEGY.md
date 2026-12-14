@@ -16,6 +16,7 @@ output directory each time; preserve failures as well as successes.
 |---|---|---|---|
 | Ordinary small change | [Q: quick checks](#q-quick-checks) plus review changed documentation links | Source and installed Python dependencies only | `OK` and all 55 tests; no skipped/unexpected failures |
 | Camera adapter or capture change | Q plus [camera verification](PHYSICAL_CAMERA.md) | Camera dependencies for offline checks, car Wi-Fi for acceptance | Twelve offline tests, default TCP preview and recording, explicit OpenCV and UDP alternatives, recovery and paired latency observations |
+| Live observation change | [Observation checks](LIVE_OBSERVATION.md) plus Q and camera tests | Synthetic images, local reference clips, stationary car for acceptance | Seven observation tests, no proposals during loss, aligned original and overlay, analysis continues through GUI delay |
 | Simulation/controller/runtime/track change | Q, [S](#s-simulation-regression); [L](#l-loss-freshness-and-shutdown) when lifecycle/loss handling changes | Prepared player; no private videos | Nine smoke PASS checks, image-only continuous driving, expected end reason |
 | Real-video detection/command change | Q, [V](#v-video-quality-and-reference-review), [T](#t-full-video-timing-and-export) | Three original videos; browser for live viewing | Coverage, error **and** wrong-road examples, then live/export timing |
 | Video I/O, timestamps, rendering or preview change | Q, V, T | Three videos and browser; no player | Every frame/PTS/duration, INVALID rendering, lag and playback |

@@ -3,6 +3,8 @@
 Task 9 preparation. This tool reads video only. Preview, recording and
 benchmarks default to PyAV TCP. Use `--mode baseline` for the original OpenCV
 receiver or `--transport udp` for PyAV UDP. Run one client at a time.
+For [read-only live lane observation](LIVE_OBSERVATION.md), close the preview
+and run the separate observation command.
 
 ## Owner-verified setup
 

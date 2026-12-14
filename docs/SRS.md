@@ -84,4 +84,7 @@ preparation for SRS-10. The owner compared all three receivers on the vehicle.
 The project selected PyAV TCP for preview and recording. The manual clock
 estimate of about 177 ms covers the visible camera path. Physical control-loop
 latency remains open. Recordings use PC receive time. SRS-03 driving and
-SRS-10 race evidence remain pending.
+SRS-10 race evidence remain pending. [Live observation](LIVE_OBSERVATION.md)
+is a project diagnostic for checking lane estimates before actuation. The
+displayed proposals have no physical effect. Its local freshness threshold
+is a project choice and hardware lane validation is pending.

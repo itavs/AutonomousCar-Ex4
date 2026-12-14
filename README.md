@@ -74,6 +74,19 @@ to measure camera-to-display delay.
 & .\.venv\Scripts\python.exe -m physical_camera --benchmark --mode low-latency --transport tcp
 ```
 
+## Observe Live Lanes
+
+With the stationary car connected, close other camera clients and run
+
+```powershell
+& .\.venv\Scripts\python.exe -m physical_camera.observe
+```
+
+Compare the raw image on the left with the estimated lane and proposed
+Wheel/Speed on the right. Vehicle control is disabled. Press Q or Esc to exit.
+See [calibration, offline replay and performance](docs/LIVE_OBSERVATION.md).
+Physical track validation is pending.
+
 ## Run the FPV Simulation
 See [simulation setup, smoke test, and measured results](docs/SIMULATION_SETUP.md).
 
@@ -170,8 +183,8 @@ With the pinned Python dependencies installed, run from the project root:
 ```
 
 All 55 checks should pass without a player, private videos or display.
-With camera dependencies installed, also run the twelve offline camera checks
-using `& .\.venv\Scripts\python.exe -m unittest physical_camera.test_camera physical_camera.test_latency`.
+With camera dependencies installed, also run the 19 offline camera and observation checks
+using `& .\.venv\Scripts\python.exe -m unittest physical_camera.test_camera physical_camera.test_latency physical_camera.test_observe`.
 See [the testing strategy](docs/TESTING_STRATEGY.md) for setup, change-specific
 routes, all 14 requirements, known failures, passed phone acceptance and pending physical-race checks.
 
