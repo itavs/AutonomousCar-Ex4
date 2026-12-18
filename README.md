@@ -86,7 +86,8 @@ Compare the raw image on the left with the estimated lane and proposed
 Wheel/Speed on the right. Vehicle control is disabled. Press Q or Esc to exit.
 See [calibration, offline replay and performance](docs/LIVE_OBSERVATION.md).
 An [opt-in Kappa profile](docs/KAPPA.md) has been evaluated on a manually
-moved physical camera recording. Live validation is pending. For the
+moved physical camera recording. The owner also reports successful live
+observation on the handmade track. For the
 stationary handmade board check, run
 
 ```powershell
@@ -107,6 +108,17 @@ try the experimental observer on a compound bend. Control stays disabled.
 ```powershell
 & .\.venv\Scripts\python.exe -m physical_camera.observe --detector continuation --video references/videos/8.mp4
 ```
+
+## Try Manual Input Without the Car
+
+```powershell
+& .\.venv\Scripts\python.exe -m vehicle_control
+```
+
+On Windows, release all controls and tap Enter to arm the **mock**.
+Hold WASD or the arrow keys. Space requests an emergency stop and Esc
+exits. No vehicle commands are transmitted. See the [control bench](docs/VEHICLE_CONTROL.md)
+for the optional read-only camera view, failure checks and calibration plan.
 
 ## Run the FPV Simulation
 See [simulation setup, smoke test, and measured results](docs/SIMULATION_SETUP.md).
@@ -206,6 +218,8 @@ With the pinned Python dependencies installed, run from the project root:
 All 55 checks should pass without a player, private videos or display.
 With camera dependencies installed, also run the 43 offline camera, observation and board checks
 using `& .\.venv\Scripts\python.exe -m unittest physical_camera.test_camera physical_camera.test_latency physical_camera.test_observe physical_camera.test_board evaluation.test_board evaluation.test_continuation evaluation.test_kappa`.
+Run the 20 offline mock control checks with
+`& .\.venv\Scripts\python.exe -m unittest vehicle_control.test_control`.
 See [the testing strategy](docs/TESTING_STRATEGY.md) for setup, change-specific
 routes, all 14 requirements, known failures, passed phone acceptance and pending physical-race checks.
 

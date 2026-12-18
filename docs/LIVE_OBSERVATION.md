@@ -1,7 +1,8 @@
 # Live lane observation
 
 Task 9 preparation. **Vehicle control is disabled.** The [Kappa profile](KAPPA.md)
-has recorded physical footage evidence. Live validation is pending.
+has recorded physical footage evidence and owner-reported live observation
+on a handmade track. Quantitative live accuracy remains open.
 The mode reads images, displays estimates and prints aggregate
 timings at exit. It has no command transmitter or recording output.
 

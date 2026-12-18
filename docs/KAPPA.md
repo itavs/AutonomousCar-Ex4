@@ -1,7 +1,9 @@
 # Kappa camera profile
 
 Task 9 diagnostic, observation only. Tested offline on one manually moved
-camera recording. Live performance on a handmade track remains pending.
+camera recording. The owner subsequently reported successful live
+observation on a handmade track. Live accuracy, physical steering response
+and autonomous lap performance have not been measured.
 The camera receiver, simulator and existing detector defaults are unchanged.
 
 ## Check a stationary car

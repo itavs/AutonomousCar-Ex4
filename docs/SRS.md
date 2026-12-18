@@ -87,4 +87,7 @@ latency remains open. Recordings use PC receive time. SRS-03 driving and
 SRS-10 race evidence remain pending. [Live observation](LIVE_OBSERVATION.md)
 is a project diagnostic for checking lane estimates before actuation. The
 displayed proposals have no physical effect. Its local freshness threshold
-is a project choice and hardware lane validation is pending.
+is a project choice. The owner reports successful live [Kappa](KAPPA.md)
+observation. The [manual control bench](VEHICLE_CONTROL.md) tests software
+demands, limits and faults with a mock only. The physical command interface,
+actuator calibration and autonomous race evidence remain open.

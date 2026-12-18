@@ -359,6 +359,15 @@ proves physical passing. Hardware actuation is not part of P-A or P-B.
 
 ## H: Physical-car check before timed runs
 
+**Offline mock check.** Run
+`& .\.venv\Scripts\python.exe -m unittest vehicle_control.test_control`
+and the [manual bench sequence](VEHICLE_CONTROL.md#try-it-on-windows).
+Expect 20 passing checks, neutral on release, disarming on expiry or
+failure and no automatic restart. Check the log for no physical sends
+and unknown confirmation. The owner reported successful live Kappa
+observation and manual driving through the vendor app. Neither establishes
+physical computer control.
+
 **Planned.** The [physical comparison](PHYSICAL_CAMERA.md#physical-comparison)
 covered all three receivers. Repeat recovery and recording on the selected
 TCP default and check long preview delays separately from reception stalls.
