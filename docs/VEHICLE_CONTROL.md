@@ -2,8 +2,9 @@
 
 Task 9 is in progress. This is a project diagnostic for testing input and
 software safeguards with the car switched off. It does not fulfill SRS-03
-or record a race. The only transport is an in-memory mock. There is no
-physical manual or autonomous output mode.
+or record a race. The default control transport is an in-memory mock.
+The [candidate control adapter](CONTROL_ADAPTER.md) adds two offline
+packet previews. The dashboard exposes no physical transmission option.
 
 ## Try it on Windows
 
@@ -73,13 +74,14 @@ delay. It cannot establish command or motor response time.
 | [6401 instruction manual mirror](https://manuals.plus/m/71913beaf9df2ce3a70377eb47eb79d7c38706bd1919d00a0abd647e349f2686) | Describes app binding and separate 30–100% throttle and steering adjustments. “Steering ratio” is a clue. The mapping to travel, gain or another property on this unit is unknown. |
 | [Hitec Multiplex Japan product specifications](https://www.hitecrcd.co.jp/products/techfpvcar/) | Lists 6401 and 6401-C variants and Wi-Fi controls. A similar product name or image resolution cannot establish firmware compatibility. |
 
-Public documentation and searches for the app name, package name and
+Initial searches for the app name, package name and
 6401 family, including GitHub and PyPI, yielded no supported SDK,
 authorized PC integration or open-source control library with verified
-compatibility. This search cannot establish that none exists. RTSP
-provides video. No movement endpoint, payload or heartbeat was inferred.
+compatibility. The owner subsequently supplied a [community reference](CONTROL_ADAPTER.md#external-evidence-and-attribution)
+with matching video settings and a candidate UDP interface. Offline
+packet checks passed. Compatibility with our car remains unverified.
 
-Before implementing a physical transport, match the unit's label, manual,
+Before enabling a physical transport, match the unit's label, manual,
 controller revision and available firmware details to a supported vendor
 or course interface. Request the binding procedure, command units and
 ranges, neutral/stop/brake semantics, update rate, timeout on lost input,
@@ -89,12 +91,13 @@ Keep serials, network identifiers and recordings private.
 ## Data flow and limits
 
 - [Dashboard](../vehicle_control/dashboard.py) samples the Windows key state
-  while focused, scheduling another poll after 40 ms. Focus loss and Space
+  while focused, scheduling another poll after 40 ms in mock mode or
+  50 ms in protocol previews. Focus loss and Space
   also have direct window events. Enter requires a new press. The optional
   preview uses the newest RGB image from the existing camera worker.
 - [ManualController](../vehicle_control/control.py) rejects opposing inputs
   and generates signed software demands. Negative steering is left. Negative
-  throttle is reverse, available only for manual mock tests.
+  throttle is reverse, available only for manual offline tests.
 - [VehicleCommand](../vehicle_control/model.py) requires finite values in
   [-1, 1]. Its isolated `from_proposal` conversion accepts forward-only
   Wheel/Speed percentages, with steering = Wheel / 50 − 1 and throttle =
@@ -109,8 +112,8 @@ Keep serials, network identifiers and recordings private.
   transitions and logging errors. The next input also checks expiry
   before refreshing the deadline. A stalled GUI cannot maintain a request.
   Process suspension, scheduling and blocking device I/O have no timing
-  guarantees. A future adapter must keep the local handoff nonblocking
-  and independently reject stale queued work.
+  guarantees. The candidate adapter uses nonblocking local handoff,
+  checks movement expiry again and has no motion queue.
 - VehicleTransport accepts a local handoff. MockTransport stores the last
   accepted demand in memory. A failed write disarms and a failed nonzero
   demand triggers one neutral attempt. A failed stop can leave the last
@@ -122,7 +125,7 @@ Keep serials, network identifiers and recordings private.
   demand. Stop events can have a null request. The screen also shows raw
   input while disarmed. The rate counts decisions over the last second,
   including failed handoffs. The accepted counter includes neutral requests.
-  Physical transmission stays false and vehicle confirmation stays null.
+  In both offline modes transmission stays false and confirmation stays null.
   No frames, network addresses or raw keystroke history enter the log.
 
 ## Calibration plan
@@ -168,3 +171,6 @@ recovery, mock disconnect/reconnect, emergency stop and shutdown across
 two sessions. Real keyboard interaction and the optional live preview in
 this dashboard still require user verification. No car connection was
 used in these checks.
+
+The [Stage A verification](CONTROL_ADAPTER.md#implementation-and-evidence)
+adds protocol checks and exercises the same dashboard in both dry runs.

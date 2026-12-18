@@ -120,6 +120,17 @@ Hold WASD or the arrow keys. Space requests an emergency stop and Esc
 exits. No vehicle commands are transmitted. See the [control bench](docs/VEHICLE_CONTROL.md)
 for the optional read-only camera view, failure checks and calibration plan.
 
+Inspect the [candidate Tech FPV datagrams](docs/CONTROL_ADAPTER.md) in memory
+with the car off. Choose one preview at a time.
+
+```powershell
+& .\.venv\Scripts\python.exe -m vehicle_control --protocol-preview steering
+& .\.venv\Scripts\python.exe -m vehicle_control --protocol-preview manual
+```
+
+Both show **DRY RUN** and disable network output. The steering preview
+blocks propulsion. Vehicle compatibility and physical stopping are unverified.
+
 ## Run the FPV Simulation
 See [simulation setup, smoke test, and measured results](docs/SIMULATION_SETUP.md).
 
@@ -218,8 +229,8 @@ With the pinned Python dependencies installed, run from the project root:
 All 55 checks should pass without a player, private videos or display.
 With camera dependencies installed, also run the 43 offline camera, observation and board checks
 using `& .\.venv\Scripts\python.exe -m unittest physical_camera.test_camera physical_camera.test_latency physical_camera.test_observe physical_camera.test_board evaluation.test_board evaluation.test_continuation evaluation.test_kappa`.
-Run the 20 offline mock control checks with
-`& .\.venv\Scripts\python.exe -m unittest vehicle_control.test_control`.
+Run the 41 offline control and protocol checks with
+`& .\.venv\Scripts\python.exe -m unittest vehicle_control.test_control vehicle_control.test_protocol`.
 See [the testing strategy](docs/TESTING_STRATEGY.md) for setup, change-specific
 routes, all 14 requirements, known failures, passed phone acceptance and pending physical-race checks.
 

@@ -20,8 +20,9 @@ Task 9 also includes an [offline continuation and steering experiment](CONTINUAT
 The [Kappa profile](KAPPA.md) was checked offline against one manually moved
 physical recording. The owner subsequently confirmed live Kappa observation
 on the handmade track. The [manual control bench](VEHICLE_CONTROL.md)
-has offline mock coverage only. Model identification, a verified control
-interface, calibration and autonomous physical races remain pending.
+and [candidate control adapter](CONTROL_ADAPTER.md) passed offline checks
+only. Supervised steering validation, manual motion, calibration,
+autonomous integration and recorded physical races remain pending.
 
 SRS-07 interface work: [acceptance Passed for iPhone 17 / Safari](PHONE_VIEWER.md),
 based on the owner's viewing, refresh, Replay and successful disconnect retest.

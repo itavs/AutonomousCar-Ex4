@@ -78,7 +78,7 @@ not completion of those requirements.
 |---|---|---|---|---|
 | SRS-01 | [V](#v-video-quality-and-reference-review), [T](#t-full-video-timing-and-export), [P-A](#p-preliminary-handover-demonstrations): real FPV center and proposed Wheel/Speed | Local videos + desktop browser | Current-road center matches independent review; partial/invalid states honest; timing gates and frame correspondence pass | Baseline Tasks 6-7: functioning overlay and live path; **known** C wrong-road/false rejection and provisional labels limit accuracy acceptance; lecturer review planned |
 | SRS-02 | [S](#s-simulation-regression), [B](#b-repeated-two-domain-benchmark), [P-B](#p-preliminary-handover-demonstrations): video/action closed loop and relevant appearance | Prepared DonkeySim; real videos for visual comparison | Commands visibly change subsequent FPV/motion; continuous straight/turn on same road, documented camera/track similarity and gaps | Baseline Tasks 4-7, smoke and three formal 60 s trials; physical dynamics fidelity uncalibrated |
-| SRS-03 | [H](#h-physical-car-check-before-timed-runs), [R](#r-trackside-physical-race-acceptance): autonomous physical control from live FPV | Car, adapter, track, capture | Live images causally generate dispatched commands; no human steering/throttle during counted run; physical timing measured | **Planned**; no physical adapter/calibration/run evidence yet |
+| SRS-03 | [H](#h-physical-car-check-before-timed-runs), [R](#r-trackside-physical-race-acceptance) for autonomous physical control from live FPV | Car, adapter, track, capture | Live images generate dispatched commands without human input during a counted run. Measure physical timing. | Candidate adapter tested offline only. Physical control, calibration and autonomous runs remain **planned**. |
 | SRS-04 | [P-A/P-B](#p-preliminary-handover-demonstrations): both preliminary demonstrations | Videos/browser and player | Lecturer can see live analysis and separate closed-loop simulation, with commands and limitations explained | Baseline technical demonstrations; current live lecturer acceptance/car-handover record **planned** |
 | SRS-05 | [R](#r-trackside-physical-race-acceptance): strict physical passing lap | Car + actual track + continuous evidence | One complete physical lap strictly <60 s, staying in lane throughout; unresolved boundary events do not establish a pass | **Planned**; simulated <60 s is supporting loop evidence only |
 | SRS-06 | [R](#r-trackside-physical-race-acceptance): laps in 60 s and departures | Same physical setup | Count complete laps by end of agreed 60 s window, record departures and raw/qualified counts; maximize qualified count | **Planned**; Task 7's three simulated circuits are not physical race results |
@@ -368,11 +368,20 @@ and unknown confirmation. The owner reported successful live Kappa
 observation and manual driving through the vendor app. Neither establishes
 physical computer control.
 
+**Offline adapter check.** Run
+`& .\.venv\Scripts\python.exe -m unittest vehicle_control.test_protocol`
+and the [Stage A previews](CONTROL_ADAPTER.md#a-offline-verification).
+Expect 21 additional passing tests. Verify neutral bytes, direction,
+zero propulsion in steering-only mode, expiry at handoff and fresh
+arming after a session change. No vehicle packets are needed. Use the
+[staged gates](CONTROL_ADAPTER.md#supervised-validation-plan) before
+any physical test. All stages after A remain pending.
+
 **Planned.** The [physical comparison](PHYSICAL_CAMERA.md#physical-comparison)
 covered all three receivers. Repeat recovery and recording on the selected
 TCP default and check long preview delays separately from reception stalls.
-No physical-control command exists
-in this repository yet. Before racing, record the received model, protocol,
+No physical control is available through the CLI.
+Before racing, record the received model, protocol,
 camera/feed, calibration/adapter revision and available stop/connection-loss behavior.
 On an appropriate controlled test setup, send small known left/neutral/right
 requests and verify actual wheel direction/neutral visually. Then check small
@@ -544,14 +553,14 @@ Task 8 verification on 2026-12-05:
   protocol/reference fingerprint still matches. Tasks 5-6 supply the documented
   real-player fault diagnostics and full-video timing/export evidence. No new
   player, full-video export or live-display run is claimed here.
-- **Pending:** independent blind human annotation review, physical adapter and
+- **Pending:** independent blind human annotation review, physical adapter validation and
   calibration, agreed actual-track lane/lap rules and timing, Task 9 recording/
   CSV synchronization and classroom acceptance. Phone usability was pending at
   Task 8; subsequent SRS-07 acceptance is recorded in W above. C's known
   wrong-road selection remains a visible limitation, not a passed semantic test.
 
-Task 8 is complete with these procedures usable and traceable. Task 9 is now in
-progress for recorded-analysis infrastructure; actual physical races have not
+Task 8 is complete with these procedures usable and traceable. Task 9 is in
+progress with offline recording and adapter checks. Physical races have not
 started. SRS-07 acceptance **Passed for iPhone 17 / Safari**, based on the owner's
 viewing, refresh, Replay and successful disconnect retest; phone delay was not
 measured precisely.
