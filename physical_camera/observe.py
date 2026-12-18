@@ -90,7 +90,7 @@ def render(observation, status, fps, calibration, replay):
     if calibration.detector == 'board':
         cv2.putText(view, 'Board | green rings = dash candidates', (780, 52),
                     cv2.FONT_HERSHEY_SIMPLEX, .6, (55, 220, 40), 1, cv2.LINE_AA)
-    if result and calibration.detector == 'continuation':
+    if result and calibration.detector in ('continuation','kappa'):
         cv2.putText(view, f'Road {result.direction} | Steering confidence '
                     + ('high' if result.confidence[-1] else 'limited'),
                     (765,52), 0,.6, ORANGE,1,cv2.LINE_AA)
@@ -157,11 +157,11 @@ def main():
     source.add_argument('--video', type=Path, help='Replay local video at presentation time.')
     source.add_argument('--url', help='RTSP endpoint. Defaults to EX4_RTSP_URL or the project camera.')
     parser.add_argument('--center-x', type=float, default=.5, help='Vehicle axis as fraction of image width.')
-    parser.add_argument('--top', type=float, default=0., help='Fraction cropped from the top before analysis.')
+    parser.add_argument('--top', type=float, help='Top crop fraction (kappa 0.30, otherwise zero).')
     parser.add_argument('--max-age', type=float, default=.25, help='Maximum observation age in seconds.')
     parser.add_argument('--seconds', type=float)
     parser.add_argument('--headless', action='store_true')
-    parser.add_argument('--detector', choices=['original', 'board', 'continuation'], default='original')
+    parser.add_argument('--detector', choices=['original', 'board', 'continuation','kappa'], default='original')
     args = parser.parse_args()
     if args.seconds is not None and (not math.isfinite(args.seconds) or args.seconds <= 0):
         parser.error('Expected a finite positive duration.')

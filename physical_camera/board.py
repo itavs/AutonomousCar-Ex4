@@ -19,12 +19,15 @@ class BoardAnalysis(Analysis):
 ROWS = range(170, 104, -5)
 
 
-def markings(rgb):
+def markings(rgb, *, kappa=False, debug=None):
     gray = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
     contrast = cv2.subtract(cv2.blur(gray, (21, 15)), gray)
     ink = ((contrast > 32) & (gray < 132)).astype('uint8')
     ink[:99] = 0
     count, labels, stats, centers = cv2.connectedComponentsWithStats(ink)
+    if debug is not None:
+        debug.update(gray=gray, contrast=contrast, ink=ink, labels=labels,
+                     stats=stats, reasons=['background']+['small']*(count-1))
     edges = np.zeros(count, bool)
     dashes = []
     for i in range(1, count):
@@ -33,17 +36,28 @@ def markings(rgb):
             continue
         cx, cy = map(float, centers[i])
         scale = max(.55, (cy-95)/40)
-        if h >= 15 and (h >= 30 or w > 38 or area < .22*w*h):
+        # A diagonal stroke occupies little of its axis-aligned box.
+        # Check thickness normal to the stroke before treating it as an edge.
+        diagonal = (kappa and cy >= 112 and 8 <= w <= 32*scale
+                    and 3 <= h <= 23*scale and area >= 2*math.hypot(w,h)
+                    and area >= 14*scale**2 and area < .6*w*h)
+        reason = 'shape'
+        if h >= 15 and (h >= 30 or w > 38 or area < .22*w*h) and not diagonal:
             edges[i] = True
-        elif (cy >= 108 and h >= 2 and 3*scale <= w <= 25*scale
+            reason = 'edge'
+        elif diagonal or (cy >= 108 and h >= 2 and 3*scale <= w <= 25*scale
               and h <= 15*scale and 16*scale**2 <= area <= 144*scale**2
               and area >= .23*w*h):
             patch = gray[y:y+h, x:x+w]
             ink_mean = cv2.mean(patch, (labels[y:y+h,x:x+w] == i).astype('uint8'))[0]
             surround = rgb[y-6:y+h+6, max(0,x-12):x+w+12]
             color = cv2.mean(surround)[:3]
+            reason = 'contrast/color'
             if ink_mean < 102 and min(color)-ink_mean > 46 and max(color)-min(color)<34:
                 dashes.append((cx, cy))
+                reason = 'dash'
+        if debug is not None:
+            debug['reasons'][i] = reason
     lines = {}
     for y in ROWS:
         transitions = np.flatnonzero(np.diff(np.pad(edges[labels[y]].astype(int), 1)))
@@ -118,20 +132,30 @@ def estimate(points, lines):
 
 
 class BoardAnalyzer:
-    def __init__(self):
+    def __init__(self, *, kappa=False):
+        self.kappa = kappa
         self.previous = None
 
-    def update(self, image, timestamp):
+    def update(self, image, timestamp, *, debug=None):
         if self.previous and not 0 < timestamp-self.previous[0] <= .2:
             self.previous = None
         prior = self.previous[1] if self.previous else 160
-        dashes, lines = markings(image)
+        dashes, lines = markings(image, kappa=self.kappa, debug=debug)
         marks = chain(dashes, prior)
-        if (len(marks)<2 or marks[0][1]-marks[-1][1]<10 or
-                (len(marks)==2 and abs(marks[0][0]-prior)>110)):
+        rejection = ''
+        if len(marks)<2:
+            rejection = 'fewer than two linked strokes'
+        elif marks[0][1]-marks[-1][1]<10:
+            rejection = 'stroke span below 10'
+        elif len(marks)==2 and abs(marks[0][0]-prior)>110:
+            rejection = 'two strokes too far from prior'
+        if rejection:
             marks = []
         points = marks or paired(lines, prior)
         substrate = cv2.mean(image[145:,100:220])[:3]
+        if debug is not None:
+            debug.update(lines=lines, dashes=dashes, marks=marks, prior=prior,
+                         rejection=rejection, substrate=substrate, paired=bool(points and not marks))
         if not points or max(substrate)-min(substrate)>38 or min(substrate)<85:
             return Analysis('INVALID','no_supported_path',[],[],None,0.,0,0,len(ROWS))
         centers, bounds = estimate(points, lines)

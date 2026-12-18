@@ -17,13 +17,15 @@ from .continuation import ContinuationAnalyzer
 @dataclass(frozen=True)
 class Calibration:
     center_x: float = .5
-    top: float = 0.
+    top: float | None = None
     max_age: float = .25
     detector: str = 'original'
 
     def __post_init__(self):
-        if self.detector not in ('original', 'board', 'continuation'):
+        if self.detector not in ('original', 'board', 'continuation', 'kappa'):
             raise ValueError('Unknown lane detector.')
+        if self.top is None:
+            object.__setattr__(self, 'top', .30 if self.detector == 'kappa' else 0.)
         if not (.3 <= self.center_x <= .7 and 0 <= self.top <= .5 and 0 < self.max_age <= 1):
             raise ValueError('Use center-x 0.3–0.7, top 0–0.5 and max-age in (0, 1] seconds.')
 
@@ -76,7 +78,8 @@ class Observer:
             if (self.analyzer is None or self.attempt != attempt or self.shape != image.shape
                     or not 0 < received-self.previous <= self.calibration.max_age):
                 factory = dict(board=BoardAnalyzer, original=LaneAnalyzer,
-                               continuation=ContinuationAnalyzer)
+                               continuation=ContinuationAnalyzer,
+                               kappa=lambda: ContinuationAnalyzer(kappa=True))
                 self.analyzer = factory[self.calibration.detector]()
             self.previous, self.attempt, self.shape = received, attempt, image.shape
             x, y, width, height = self.calibration.region(image)

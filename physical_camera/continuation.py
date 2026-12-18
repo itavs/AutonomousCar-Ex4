@@ -77,8 +77,8 @@ def geometry(a, extra):
 
 
 class ContinuationAnalyzer:
-    def __init__(self):
-        self.board = BoardAnalyzer()
+    def __init__(self, *, kappa=False):
+        self.board = BoardAnalyzer(kappa=kappa)
         self.last = None
 
     def update(self, image, timestamp):
