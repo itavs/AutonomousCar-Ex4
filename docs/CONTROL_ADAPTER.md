@@ -1,9 +1,9 @@
 # Tech FPV Car control adapter
 
-Task 9, Stage A only. **Physical compatibility is unverified.** The
-dashboard offers mock control and two offline packet previews. There is
-no CLI option to send control packets. Neither Kappa nor the simulator
-has a path to the adapter.
+Task 9. **Physical compatibility is unverified.** The standard dashboard
+offers mock control and two offline packet previews. Only the dedicated
+[Stage B trial](STAGE_B.md) can enable steering output via the CLI.
+Neither Kappa nor the simulator has a path to the adapter.
 
 ## A. Offline verification
 
@@ -89,8 +89,8 @@ the movement deadline immediately before local handoff.
 
 - `LinkConfig` accepts a private IPv4 literal and port. The default sink
   is in memory. The separately gated UDP branch only permits steering
-  validation. Physical propulsion cannot be configured. The CLI never
-  selects that branch.
+  validation. Physical propulsion cannot be configured. The standard
+  dashboard never selects that branch.
 - Opening creates a local endpoint without sending. Disarmed sessions
   cannot issue movement. Arming submits neutral first. Reopening changes
   the session number, invalidating prior arming. A UDP socket can remain
@@ -112,8 +112,9 @@ the movement deadline immediately before local handoff.
 
 ## Supervised validation plan
 
-**Stop after A.** B–E remain pending. The following are proposed gates,
-not instructions to enable hardware in this build.
+**Stage A passed offline.** The owner also reported a successful steering
+preview. The [Stage B launcher and checklist](STAGE_B.md) were tested
+with socket doubles. Physical execution of B–E remains pending.
 
 1. **B — Stationary steering only.** Obtain separate approval. Check the
    unit label, revision and any vendor or course guidance. Review stop

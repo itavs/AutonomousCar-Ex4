@@ -131,6 +131,11 @@ with the car off. Choose one preview at a time.
 Both show **DRY RUN** and disable network output. The steering preview
 blocks propulsion. Vehicle compatibility and physical stopping are unverified.
 
+The separate [Stage B steering trial](docs/STAGE_B.md) is prepared for
+supervised validation only. It can transmit real UDP packets after explicit
+opt-in and a separate arm click. Secure the car with all four wheels off
+the ground and prepare an independent power cutoff. Physical testing is pending.
+
 ## Run the FPV Simulation
 See [simulation setup, smoke test, and measured results](docs/SIMULATION_SETUP.md).
 
@@ -229,8 +234,8 @@ With the pinned Python dependencies installed, run from the project root:
 All 55 checks should pass without a player, private videos or display.
 With camera dependencies installed, also run the 43 offline camera, observation and board checks
 using `& .\.venv\Scripts\python.exe -m unittest physical_camera.test_camera physical_camera.test_latency physical_camera.test_observe physical_camera.test_board evaluation.test_board evaluation.test_continuation evaluation.test_kappa`.
-Run the 41 offline control and protocol checks with
-`& .\.venv\Scripts\python.exe -m unittest vehicle_control.test_control vehicle_control.test_protocol`.
+Run the 60 offline control, protocol and trial checks with
+`& .\.venv\Scripts\python.exe -m unittest vehicle_control.test_control vehicle_control.test_protocol vehicle_control.test_stage_b`.
 See [the testing strategy](docs/TESTING_STRATEGY.md) for setup, change-specific
 routes, all 14 requirements, known failures, passed phone acceptance and pending physical-race checks.
 

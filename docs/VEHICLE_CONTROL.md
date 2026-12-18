@@ -4,7 +4,9 @@ Task 9 is in progress. This is a project diagnostic for testing input and
 software safeguards with the car switched off. It does not fulfill SRS-03
 or record a race. The default control transport is an in-memory mock.
 The [candidate control adapter](CONTROL_ADAPTER.md) adds two offline
-packet previews. The dashboard exposes no physical transmission option.
+packet previews. The standard dashboard exposes no physical transmission
+option. The separate [Stage B trial](STAGE_B.md) requires supervision,
+explicit opt-in and a secured car with all four wheels clear.
 
 ## Try it on Windows
 
@@ -16,7 +18,7 @@ The basic dashboard needs no network, camera, player or additional packages.
 ```
 
 1. Look for **MOCK**, **DISARMED** and the physical output warning. Hold W.
-   The request changes while validated demand stays at zero. Release W.
+   Both Requested and Validated must stay at zero. Release W.
 2. With the window focused and all controls released, tap **Enter** to arm.
    Hold W or ↑ for forward, S or ↓ for reverse. A or ← steers left,
    D or → steers right. Try a turn while holding forward. Releasing each
@@ -122,8 +124,10 @@ Keep serials, network identifiers and recordings private.
 - ControlLogger writes asynchronously. The header records mode and limits.
   Decision rows include monotonic elapsed seconds, reason, arm and stop
   state, link, requested and validated demand, handoff and any failed
-  demand. Stop events can have a null request. The screen also shows raw
-  input while disarmed. The rate counts decisions over the last second,
+  demand. Stop events can have a null request. The screen displays neutral
+  while disarmed. [Shortcut handling](STAGE_B.md#disarmed-display-and-offline-evidence)
+  prevents raw key state from appearing as a disarmed request.
+  The rate counts decisions over the last second,
   including failed handoffs. The accepted counter includes neutral requests.
   In both offline modes transmission stays false and confirmation stays null.
   No frames, network addresses or raw keystroke history enter the log.

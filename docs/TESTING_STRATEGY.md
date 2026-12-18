@@ -377,10 +377,16 @@ arming after a session change. No vehicle packets are needed. Use the
 [staged gates](CONTROL_ADAPTER.md#supervised-validation-plan) before
 any physical test. All stages after A remain pending.
 
-**Planned.** The [physical comparison](PHYSICAL_CAMERA.md#physical-comparison)
+**Stage B software check.** All 19 checks passed at `ccdddf2`.
+Run `& .\.venv\Scripts\python.exe -m unittest vehicle_control.test_stage_b`
+for 19 offline checks before considering the [Stage B procedure](STAGE_B.md).
+Verify blocked propulsion, fresh arming, focus and screenshot handling,
+neutral release and trial expiry with test doubles. The physical launcher
+requires separate supervision. Never use it for an automated check.
+
+**Planned for later stages.** The [physical comparison](PHYSICAL_CAMERA.md#physical-comparison)
 covered all three receivers. Repeat recovery and recording on the selected
 TCP default and check long preview delays separately from reception stalls.
-No physical control is available through the CLI.
 Before racing, record the received model, protocol,
 camera/feed, calibration/adapter revision and available stop/connection-loss behavior.
 On an appropriate controlled test setup, send small known left/neutral/right
