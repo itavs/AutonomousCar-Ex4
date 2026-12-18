@@ -1,10 +1,10 @@
-"""Windows mock bench. Only the optional preview can read from the network."""
+"""Shared Windows control dashboard. Physical trials have a separate input gate."""
 
 import ctypes
 import time
 import tkinter as tk
 
-from .control import ManualController
+from .model import NEUTRAL
 
 BG = '#101722'
 PANEL = '#1b2738'
@@ -15,25 +15,39 @@ AMBER = '#ffcb72'
 RED = '#ff8383'
 
 
-def held_keys():
-    """Poll just the control keys while focused. A missed key-up cannot stick."""
-    codes = {87: 'w', 83: 's', 65: 'a', 68: 'd', 37: 'left', 38: 'up',
-             39: 'right', 40: 'down', 32: 'space', 13: 'enter', 27: 'escape'}
-    down = ctypes.windll.user32.GetAsyncKeyState
-    return {key for code, key in codes.items() if down(code) & 0x8000}
+CONTROLS = {87: 'w', 83: 's', 65: 'a', 68: 'd', 37: 'left', 38: 'up',
+            39: 'right', 40: 'down', 32: 'space', 13: 'enter', 27: 'escape'}
+# Shift, Ctrl, Alt, Print Screen, Windows and the left/right modifier variants.
+SHORTCUTS = {16, 17, 18, 44, 91, 92, *range(160, 166)}
+
+
+def held_keys(*, strict=False, get_state=None):
+    """Use current down bits only. Never store raw keyboard state between polls."""
+    down = get_state or ctypes.windll.user32.GetAsyncKeyState
+    keys = {key for code, key in CONTROLS.items() if down(code) & 0x8000}
+    if strict and any(down(code) & 0x8000 for code in range(8, 255)
+                      if code not in CONTROLS and code not in SHORTCUTS):
+        keys.add('other')
+    if any(down(code) & 0x8000 for code in SHORTCUTS):
+        keys.add('shortcut')
+    return keys
 
 
 def demand_text(command):
     if command is None:
         return '       —         —'
-    return f'{command.steering:+8.1%}  {command.throttle:+8.1%}'
+    return f'{command.steering:+8.2%}  {command.throttle:+8.1%}'
 
 
 class Dashboard:
+    physical_trial = False
+
     def __init__(self, root, controller, feed=None, read_keys=held_keys):
         self.root = root
         self.control = controller
         self.link = controller.transport
+        if self.link.physical != self.physical_trial:
+            raise ValueError('Dashboard and transport mode mismatch.')
         self.feed = feed
         self.read_keys = read_keys
         self.enter_released = False
@@ -50,6 +64,8 @@ class Dashboard:
         root.bind('<Escape>', self.close)
         root.bind('<space>', self.emergency)
         root.bind('<FocusOut>', self.blur)
+        root.bind('<KeyPress>', self.key_event)
+        root.bind('<KeyRelease>', self.key_event)
         root.report_callback_exception = self.failure
         self.error = None
 
@@ -82,7 +98,8 @@ class Dashboard:
         cfg = controller.config
         limits = f'{controller.steering_limit:8.2%}  {controller.throttle_limit:8.1%}'
         label(right, 'Limits          ' + limits, 11, MUTED, mono=True)
-        label(right, f'Ramp {cfg.acceleration:.0%}/s    •    Expiry {1000*cfg.expiry_s:.0f} ms', 10, MUTED)
+        ramp = 'Propulsion locked' if self.link.steering_only else f'Ramp {cfg.acceleration:.0%}/s'
+        label(right, f'{ramp}    •    Expiry {1000*cfg.expiry_s:.0f} ms', 10, MUTED)
         self.status = label(right, '', 11)
         self.diagnostic = label(right, '', 10, MUTED)
         self.diagnostic.config(width=42)
@@ -91,10 +108,22 @@ class Dashboard:
         if not self.link.physical:
             self.connection.pack(fill='x', pady=(10, 0))
         self.wire = label(root, '', 11, GREEN, mono=True)
-        drive = 'W / S  Propulsion blocked' if self.link.steering_only else 'W / S  Forward / reverse'
-        label(root, f'Enter  Arm with keys released      {drive}      A / D  Steer      Arrow keys also work', 11)
-        label(root, 'Space  Emergency stop      Esc  Stop and exit      Switch windows to test focus loss', 11, AMBER, True)
+        self.instructions(label)
         root.after(0, self.update)
+
+    def instructions(self, label):
+        drive = 'W / S  Propulsion blocked' if self.link.steering_only else 'W / S  Forward / reverse'
+        label(self.root, f'Enter  Arm with keys released      {drive}      A / D  Steer      Arrow keys also work', 11)
+        label(self.root, 'Space  Emergency stop      Esc  Stop and exit      Switch windows to test focus loss', 11, AMBER, True)
+
+    def key_event(self, event):
+        if event.keycode in SHORTCUTS:
+            self.shortcut()
+
+    def shortcut(self):
+        self.enter_released = False
+        if self.control.snapshot()[0].armed:
+            self.control.stop('shortcut blocked')
 
     def failure(self, kind, error, traceback):
         self.error = error
@@ -150,39 +179,44 @@ class Dashboard:
                                 (182, demand.throttle, ('Reverse', 'Forward'))]:
             c.create_text(28, y-32, text=names[0], anchor='w', fill=MUTED, font=('Segoe UI', 11))
             c.create_text(420, y-32, text=names[1], anchor='e', fill=MUTED, font=('Segoe UI', 11))
-            c.create_text(224, y-32, text=f'{value:+.1%}', fill=TEXT, font=('Consolas', 15))
+            c.create_text(224, y-32, text=f'{value:+.2%}', fill=TEXT, font=('Consolas', 15))
             c.create_rectangle(28, y-8, 420, y+8, fill=PANEL, width=0)
             c.create_rectangle(224, y-8, 224+196*value, y+8, fill=GREEN, width=0)
             c.create_line(224, y-15, 224, y+15, fill=TEXT, width=2)
         c.create_text(224, 230, text='Validated software demand', fill=MUTED, font=('Segoe UI', 10))
 
-    def update(self):
-        if self.closed:
-            return
-        camera_ok = self.feed is None or self.preview()
-        focused = self.root.focus_displayof() is not None
-        keys = self.read_keys() if focused else set()
-        if 'escape' in keys:
-            self.close()
-            return
+    def handle_input(self, keys, focused, camera_ok):
         arm = self.enter_released and 'enter' in keys
-        self.enter_released = focused and 'enter' not in keys
+        self.enter_released = focused and not keys
         keys.discard('enter')
         before, _ = self.control.snapshot()
         if 'space' in keys:
             if not before.emergency:
                 self.emergency()
+        elif 'shortcut' in keys:
+            self.shortcut()
         elif before.armed and (not focused or not camera_ok):
             self.control.stop('focus lost' if not focused else 'camera unavailable')
         elif arm and camera_ok and not before.armed:
             self.control.arm(focused=focused, keys=keys)
         elif before.armed:
             self.control.manual(keys, focused=focused)
+
+    def focused(self):
+        return self.root.focus_displayof() is not None
+
+    def update(self):
+        if self.closed:
+            return
+        camera_ok = self.feed is None or self.preview()
+        focused = self.focused()
+        keys = set(self.read_keys()) if focused else set()
+        if 'escape' in keys:
+            self.close()
+            return
+        self.handle_input(keys, focused, camera_ok)
         decision, hz = self.control.snapshot()
-        try:
-            requested = ManualController.request(keys)
-        except ValueError:
-            requested = None
+        requested = decision.requested if decision.armed else NEUTRAL
         self.state.config(text='ARMED' if decision.armed else 'DISARMED',
                           fg=GREEN if decision.armed else AMBER)
         self.event.config(text=decision.reason)
@@ -196,6 +230,8 @@ class Dashboard:
         self.diagnostic.config(text=f'{decision.handoff}    /    {count}' + (f'    /    {error}' if error else ''))
         packet = getattr(self.link, 'last_packet', None)
         tx = 'UDP accepted by OS' if decision.transmitted else 'No network send'
+        if self.link.physical and 'failed' in decision.handoff:
+            tx = 'Fallback accepted by OS' if decision.transmitted else 'UDP failed'
         self.wire.config(text=tx + ('    Last local packet   ' + packet.hex(' ') if packet else ''))
         name = 'mock' if self.link.mode == 'MOCK' else 'preview'
         self.connection.config(text=('Disconnect ' if decision.connected else 'Reconnect ') + name)

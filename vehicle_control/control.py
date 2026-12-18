@@ -87,7 +87,7 @@ class ControlLogger:
         self.file = self.path.open('x', encoding='utf-8', buffering=1)
         self.rows = SimpleQueue()
         self.error = None
-        self.writer = Thread(target=self._run, name='mock-log', daemon=True)
+        self.writer = Thread(target=self._run, name='control-log', daemon=True)
         self.writer.start()
         self.write(dict(mode=mode, config=asdict(config)))
 
@@ -128,7 +128,11 @@ class SafetyController:
     """All state transitions and writes are serialized, including expiry."""
 
     def __init__(self, transport: VehicleTransport, config=VehicleConfig(), *,
-                 logger=None, clock=time.monotonic):
+                 logger=None, clock=time.monotonic, trial_seconds=None):
+        if trial_seconds is not None and (not number(trial_seconds) or not 0 < trial_seconds <= 15):
+            raise ValueError('A single trial must last at most 15 seconds.')
+        self.trial_seconds = trial_seconds
+        self.trial_end = None
         self.transport = transport
         self.session = transport.session
         self.config = config
@@ -141,6 +145,9 @@ class SafetyController:
         self.closed = self.armed = self.emergency = False
         self.times = deque(maxlen=1024)
         self.latest = None
+        if logger and trial_seconds is not None:
+            logger.write(dict(trial_seconds=trial_seconds, max_throttle=self.throttle_limit,
+                              max_steering=self.steering_limit, feedback_available=False))
         self._stop('startup')
 
     @property
@@ -206,14 +213,22 @@ class SafetyController:
             if 'space' in keys:
                 self.emergency = True
                 return self._stop('emergency stop')
+            if self.trial_end is not None:
+                return self._stop('restart required') if self.armed else self.latest
             if not focused or keys or not self.transport.connected or (self.logger and self.logger.error):
                 return self._stop('arm blocked')
             self.last_tick = self.clock()
+            if self.trial_seconds is not None:
+                self.trial_end = self.last_tick + self.trial_seconds
             self.session = self.transport.session
-            self.deadline = self.last_tick + self.config.expiry_s
+            self.deadline = self._deadline(self.last_tick)
             self.emergency = False
             self.armed = True
             return self._publish('armed', NEUTRAL, NEUTRAL, arming=True)
+
+    def _deadline(self, issued):
+        expiry = issued + self.config.expiry_s
+        return expiry if self.trial_end is None else min(expiry, self.trial_end)
 
     def manual(self, keys, *, focused):
         issued = self.clock()
@@ -242,6 +257,8 @@ class SafetyController:
                 return self._stop('log failed', request)
             if not self.armed:
                 return self._stop('disarmed', request)
+            if self.trial_end is not None and now >= self.trial_end:
+                return self._stop('trial ended')
             if now >= self.deadline or now - issued >= self.config.expiry_s:
                 return self._stop('expired', request)
             if issued < self.last_tick:
@@ -257,7 +274,7 @@ class SafetyController:
             limit = self.steering_limit
             steering = min(limit, max(-limit, request.steering))
             self.last_tick = issued
-            self.deadline = issued + self.config.expiry_s
+            self.deadline = self._deadline(issued)
             return self._publish('manual', request, VehicleCommand(steering, throttle))
 
     def check(self):
@@ -270,6 +287,8 @@ class SafetyController:
                 self._stop('link restored' if self.transport.connected else 'link lost')
             elif self.armed and self.transport.session != self.session:
                 self._stop('session changed')
+            elif self.armed and self.trial_end is not None and self.clock() >= self.trial_end:
+                self._stop('trial ended')
             elif self.armed and self.clock() >= self.deadline:
                 self._stop('watchdog expired')
 
@@ -307,7 +326,7 @@ class Watchdog:
     def __init__(self, controller):
         self.controller = controller
         self.done = Event()
-        self.thread = Thread(target=self._run, name='mock-watchdog', daemon=True)
+        self.thread = Thread(target=self._run, name='control-watchdog', daemon=True)
 
     def _run(self):
         while not self.done.wait(self.controller.config.expiry_s / 5):
