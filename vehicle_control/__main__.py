@@ -8,11 +8,15 @@ import tkinter as tk
 from .control import ControlLogger, MockTransport, SafetyController, Watchdog
 from .dashboard import Dashboard
 from .model import CalibrationProfile, VehicleConfig
+from .transport import LinkConfig, ReferenceTransport
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--camera', action='store_true', help='Enable RTSP preview only')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--camera', action='store_true', help='Enable RTSP preview only')
+    mode.add_argument('--protocol-preview', choices=('steering', 'manual'),
+                      help='Inspect encoded commands in memory, without camera or network')
     parser.add_argument('--max-throttle', type=float, default=.30, help='Normalized magnitude (0, 1]')
     parser.add_argument('--max-steering', type=float, default=.60, help='Normalized magnitude (0, 1]')
     parser.add_argument('--acceleration', type=float, default=.60, help='Normalized units per second')
@@ -32,11 +36,15 @@ def main():
         from physical_camera.feed import CameraConfig, CameraFeed
         url = os.getenv('EX4_RTSP_URL')
         camera = CameraFeed(CameraConfig(url=url) if url else CameraConfig())
+    link = MockTransport()
+    if args.protocol_preview:
+        link = ReferenceTransport(LinkConfig(steering_only=args.protocol_preview == 'steering'))
+        link.open()
     root = tk.Tk()
-    log = ControlLogger(config)
-    print(f'MOCK only. Physical output disabled. Log: {log.path}', flush=True)
+    log = ControlLogger(config, mode=link.mode)
+    print(f'{link.mode}. Physical output disabled. Log: {log.path}', flush=True)
     try:
-        control = SafetyController(MockTransport(), config, logger=log)
+        control = SafetyController(link, config, logger=log)
         with camera as feed, Watchdog(control):
             window = Dashboard(root, control, feed)
             root.mainloop()

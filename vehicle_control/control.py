@@ -1,4 +1,4 @@
-"""Manual request generation, bounded mock dispatch and independent expiry."""
+"""Manual request generation, bounded dispatch and independent expiry."""
 
 from collections import deque
 from dataclasses import asdict, dataclass
@@ -12,30 +12,60 @@ from typing import Protocol
 from uuid import uuid4
 
 from .model import NEUTRAL, VehicleCommand, VehicleConfig, number
+from .protocol import STEERING_STEP
 
 
 class VehicleTransport(Protocol):
     """Non-blocking local handoff. Acceptance alone proves no physical action."""
 
+    mode: str
+    physical: bool
+    steering_only: bool
+    accepted: int
+    session: int
+
     @property
     def connected(self) -> bool: ...
 
-    def submit(self, demand: VehicleCommand) -> None:
-        """Raise OSError on failure."""
+    def open(self) -> None: ...
+    def arm(self) -> None: ...
+    def disarm(self) -> None: ...
+    def close(self) -> None: ...
+
+    def submit(self, demand: VehicleCommand, *, expires_at=None) -> bool:
+        """True only for OS network handoff. Raise OSError on failure."""
         ...
 
 
 class MockTransport:
+    mode = 'MOCK'
+    physical = steering_only = False
+
     def __init__(self):
         self.connected = True
+        self.session = 1
         self.last = None
         self.accepted = 0
 
-    def submit(self, demand):
+    def open(self):
+        self.connected = True
+        self.session += 1
+
+    def close(self):
+        self.connected = False
+
+    def arm(self):
+        pass
+
+    def disarm(self):
+        pass
+
+    def submit(self, demand, *, expires_at=None):
         if not self.connected:
             raise ConnectionError('Mock link offline.')
         self.last = demand
         self.accepted += 1
+        return False
 
 
 class ManualController:
@@ -51,15 +81,15 @@ class ManualController:
 
 
 class ControlLogger:
-    def __init__(self, config, directory=Path('runs/control')):
+    def __init__(self, config, directory=Path('runs/control'), *, mode='MOCK'):
         directory.mkdir(parents=True, exist_ok=True)
-        self.path = directory / f'mock-{uuid4().hex}.jsonl'
+        self.path = directory / f'{mode.split()[0].lower()}-{uuid4().hex}.jsonl'
         self.file = self.path.open('x', encoding='utf-8', buffering=1)
         self.rows = SimpleQueue()
         self.error = None
         self.writer = Thread(target=self._run, name='mock-log', daemon=True)
         self.writer.start()
-        self.write(dict(mode='MOCK', config=asdict(config)))
+        self.write(dict(mode=mode, config=asdict(config)))
 
     def write(self, row):
         self.rows.put(row)
@@ -76,7 +106,7 @@ class ControlLogger:
         self.rows.put(None)
         self.writer.join()
         if self.error:
-            raise OSError('Mock log incomplete.') from self.error
+            raise OSError('Control log incomplete.') from self.error
 
 
 @dataclass(frozen=True)
@@ -95,11 +125,12 @@ class Decision:
 
 
 class SafetyController:
-    """All state transitions and mock writes are serialized, including expiry."""
+    """All state transitions and writes are serialized, including expiry."""
 
     def __init__(self, transport: VehicleTransport, config=VehicleConfig(), *,
                  logger=None, clock=time.monotonic):
         self.transport = transport
+        self.session = transport.session
         self.config = config
         self.logger = logger
         self.clock = clock
@@ -112,12 +143,27 @@ class SafetyController:
         self.latest = None
         self._stop('startup')
 
-    def _publish(self, reason, requested, validated):
+    @property
+    def steering_limit(self):
+        limit = self.config.max_steering
+        return min(limit, STEERING_STEP) if self.transport.steering_only else limit
+
+    @property
+    def throttle_limit(self):
+        return 0. if self.transport.steering_only else self.config.max_throttle
+
+    def _publish(self, reason, requested, validated, *, arming=False):
         handoff = 'accepted'
         failed = None
+        transmitted = False
         try:
-            self.transport.submit(validated)
-        except OSError:
+            if arming:
+                self.transport.arm()
+            prior = self.transport.accepted
+            transmitted = self.transport.submit(validated, expires_at=self.deadline)
+            if self.transport.accepted == prior:
+                handoff = 'idle'
+        except Exception:
             self.armed = False
             failed = validated
             handoff = 'failed'
@@ -125,16 +171,19 @@ class SafetyController:
                 validated = NEUTRAL
                 reason = 'handoff failed'
                 try:
-                    self.transport.submit(NEUTRAL)
+                    transmitted = self.transport.submit(NEUTRAL)
                     handoff = 'failed, neutral accepted'
-                except OSError:
+                except Exception:
                     handoff = 'failed, neutral failed'
             elif reason in ('armed', 'manual'):
                 reason = 'handoff failed'
+        if not self.armed:
+            self.transport.disarm()
         now = self.clock()
         self.times.append(now)
         self.latest = Decision(now - self.start, reason, self.armed, self.emergency,
-                               self.transport.connected, requested, validated, handoff, failed)
+                               self.transport.connected, requested, validated, handoff, failed,
+                               transmitted=transmitted is True)
         if self.logger:
             self.logger.write(asdict(self.latest))
         return self.latest
@@ -160,10 +209,11 @@ class SafetyController:
             if not focused or keys or not self.transport.connected or (self.logger and self.logger.error):
                 return self._stop('arm blocked')
             self.last_tick = self.clock()
+            self.session = self.transport.session
             self.deadline = self.last_tick + self.config.expiry_s
             self.emergency = False
             self.armed = True
-            return self._publish('armed', NEUTRAL, NEUTRAL)
+            return self._publish('armed', NEUTRAL, NEUTRAL, arming=True)
 
     def manual(self, keys, *, focused):
         issued = self.clock()
@@ -186,6 +236,8 @@ class SafetyController:
                 return self._stop('invalid input')
             if not self.transport.connected:
                 return self._stop('link lost', request)
+            if self.armed and self.transport.session != self.session:
+                return self._stop('session changed', request)
             if self.logger and self.logger.error:
                 return self._stop('log failed', request)
             if not self.armed:
@@ -194,13 +246,15 @@ class SafetyController:
                 return self._stop('expired', request)
             if issued < self.last_tick:
                 return self._stop('out of order', request)
+            if self.transport.steering_only and request.throttle:
+                return self._stop('propulsion blocked', request)
             previous = self.latest.validated.throttle
             step = self.config.acceleration * (issued - self.last_tick)
             # Never accelerate straight through a change of direction.
-            magnitude = min(abs(request.throttle), self.config.max_throttle, abs(previous) + step)
+            magnitude = min(abs(request.throttle), self.throttle_limit, abs(previous) + step)
             throttle = (0. if previous * request.throttle < 0
                         else math.copysign(magnitude, request.throttle))
-            limit = self.config.max_steering
+            limit = self.steering_limit
             steering = min(limit, max(-limit, request.steering))
             self.last_tick = issued
             self.deadline = issued + self.config.expiry_s
@@ -214,6 +268,8 @@ class SafetyController:
                 self._stop('log failed')
             elif self.transport.connected != self.latest.connected:
                 self._stop('link restored' if self.transport.connected else 'link lost')
+            elif self.armed and self.transport.session != self.session:
+                self._stop('session changed')
             elif self.armed and self.clock() >= self.deadline:
                 self._stop('watchdog expired')
 
@@ -224,11 +280,27 @@ class SafetyController:
                 self.times.popleft()
             return self.latest, len(self.times)
 
+    def toggle_link(self):
+        """Local test disconnect. No automatic recovery or movement."""
+        with self.lock:
+            if self.closed or self.transport.physical:
+                return
+            if self.transport.connected:
+                self._stop('disconnect')
+                self.transport.close()
+                self._stop('link lost')
+            else:
+                self.transport.open()
+                self._stop('link restored')
+
     def shutdown(self):
         with self.lock:
             if not self.closed:
                 self.closed = True
-                self._stop('shutdown')
+                try:
+                    self._stop('shutdown')
+                finally:
+                    self.transport.close()
 
 
 class Watchdog:

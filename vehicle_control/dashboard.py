@@ -42,7 +42,8 @@ class Dashboard:
         self.attempt = None
         self.image = None
         self.closed = False
-        root.title('Ex4   /   MOCK manual control   /   Physical output disabled')
+        output = 'Physical output ENABLED' if self.link.physical else 'Physical output disabled'
+        root.title(f'Ex4   /   {self.link.mode}   /   {output}')
         root.configure(bg=BG, padx=22, pady=18)
         root.resizable(False, False)
         root.protocol('WM_DELETE_WINDOW', self.close)
@@ -59,8 +60,9 @@ class Dashboard:
             widget.pack(fill='x')
             return widget
 
-        label(root, 'MOCK    /    MANUAL INPUT', 18, GREEN, True)
-        label(root, 'Physical output disabled    •    Nothing sent to the car    •    No vehicle feedback', 11, MUTED)
+        label(root, self.link.mode + '    /    MANUAL INPUT', 18, RED if self.link.physical else GREEN, True)
+        label(root, output + '    •    No vehicle feedback    •    Calibration unverified',
+              11, RED if self.link.physical else MUTED)
         main = tk.Frame(root, bg=BG)
         main.pack(pady=14, fill='x')
         left = tk.Frame(main, bg=PANEL, padx=16, pady=12)
@@ -78,15 +80,19 @@ class Dashboard:
         self.request = label(right, '', 11, mono=True)
         self.validated = label(right, '', 11, GREEN, mono=True)
         cfg = controller.config
-        label(right, 'Limits          ' + f'{cfg.max_steering:8.1%}  {cfg.max_throttle:8.1%}', 11, MUTED, mono=True)
+        limits = f'{controller.steering_limit:8.2%}  {controller.throttle_limit:8.1%}'
+        label(right, 'Limits          ' + limits, 11, MUTED, mono=True)
         label(right, f'Ramp {cfg.acceleration:.0%}/s    •    Expiry {1000*cfg.expiry_s:.0f} ms', 10, MUTED)
         self.status = label(right, '', 11)
         self.diagnostic = label(right, '', 10, MUTED)
         self.diagnostic.config(width=42)
         self.connection = tk.Button(right, command=self.toggle, takefocus=False,
                                     font=('Segoe UI', 10), relief='flat', bg='#c7d7eb', fg=BG)
-        self.connection.pack(fill='x', pady=(10, 0))
-        label(root, 'Enter  Arm with keys released      W / S  Forward / reverse      A / D  Steer      Arrow keys also work', 11)
+        if not self.link.physical:
+            self.connection.pack(fill='x', pady=(10, 0))
+        self.wire = label(root, '', 11, GREEN, mono=True)
+        drive = 'W / S  Propulsion blocked' if self.link.steering_only else 'W / S  Forward / reverse'
+        label(root, f'Enter  Arm with keys released      {drive}      A / D  Steer      Arrow keys also work', 11)
         label(root, 'Space  Emergency stop      Esc  Stop and exit      Switch windows to test focus loss', 11, AMBER, True)
         root.after(0, self.update)
 
@@ -109,8 +115,7 @@ class Dashboard:
         self.enter_released = False
 
     def toggle(self):
-        self.link.connected = not self.link.connected
-        self.control.check()
+        self.control.toggle_link()
         self.enter_released = False
 
     def preview(self):
@@ -178,16 +183,22 @@ class Dashboard:
             requested = ManualController.request(keys)
         except ValueError:
             requested = None
-        self.state.config(text='ARMED  /  MOCK' if decision.armed else 'DISARMED',
+        self.state.config(text='ARMED' if decision.armed else 'DISARMED',
                           fg=GREEN if decision.armed else AMBER)
         self.event.config(text=decision.reason)
         self.stop_label.config(text='EMERGENCY STOP LATCHED' if decision.emergency else 'Emergency stop clear',
                                fg=RED if decision.emergency else MUTED)
         self.request.config(text='Requested       ' + demand_text(requested))
         self.validated.config(text='Validated       ' + demand_text(decision.validated))
-        self.status.config(text=f"Mock {'online' if decision.connected else 'offline'}    /    {hz} decisions/s")
-        self.diagnostic.config(text=f'{decision.handoff}    /    {self.link.accepted} accepted')
-        self.connection.config(text='Disconnect mock' if decision.connected else 'Reconnect mock')
+        self.status.config(text=f"Local endpoint {'open' if decision.connected else 'closed'}    /    {hz} decisions/s")
+        error = getattr(self.link, 'last_error', None)
+        count = f'{self.link.accepted} accepted'
+        self.diagnostic.config(text=f'{decision.handoff}    /    {count}' + (f'    /    {error}' if error else ''))
+        packet = getattr(self.link, 'last_packet', None)
+        tx = 'UDP accepted by OS' if decision.transmitted else 'No network send'
+        self.wire.config(text=tx + ('    Last local packet   ' + packet.hex(' ') if packet else ''))
+        name = 'mock' if self.link.mode == 'MOCK' else 'preview'
+        self.connection.config(text=('Disconnect ' if decision.connected else 'Reconnect ') + name)
         if not self.feed:
             self.meters(decision.validated)
-        self.root.after(40, self.update)
+        self.root.after(40 if self.link.mode == 'MOCK' else 50, self.update)
