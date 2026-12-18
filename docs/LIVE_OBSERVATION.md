@@ -1,7 +1,8 @@
 # Live lane observation
 
-Task 9 preparation. **Vehicle control is disabled. Physical track validation
-is pending.** The mode reads images, displays estimates and prints aggregate
+Task 9 preparation. **Vehicle control is disabled.** The [Kappa profile](KAPPA.md)
+has recorded physical footage evidence. Live validation is pending.
+The mode reads images, displays estimates and prints aggregate
 timings at exit. It has no command transmitter or recording output.
 
 ## Run on Windows

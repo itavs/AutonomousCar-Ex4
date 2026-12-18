@@ -17,7 +17,8 @@ metadata. Work proceeds one task at a time, with user review between tasks.
 11. Conclude the assignment with a short description of the framework results. **Status: Pending.**
 
 Task 9 also includes an [offline continuation and steering experiment](CONTINUATION.md).
-The clips have been used for development. Independent physical validation is pending.
+The [Kappa profile](KAPPA.md) was checked offline against one manually moved
+physical recording. Live confirmation and independent track validation remain pending.
 
 SRS-07 interface work: [acceptance Passed for iPhone 17 / Safari](PHONE_VIEWER.md),
 based on the owner's viewing, refresh, Replay and successful disconnect retest.

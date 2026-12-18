@@ -85,7 +85,13 @@ With the stationary car connected, close other camera clients and run
 Compare the raw image on the left with the estimated lane and proposed
 Wheel/Speed on the right. Vehicle control is disabled. Press Q or Esc to exit.
 See [calibration, offline replay and performance](docs/LIVE_OBSERVATION.md).
-Physical track validation is pending.
+An [opt-in Kappa profile](docs/KAPPA.md) has been evaluated on a manually
+moved physical camera recording. Live validation is pending. For the
+stationary handmade board check, run
+
+```powershell
+& .\.venv\Scripts\python.exe -m physical_camera.observe --detector kappa
+```
 
 For continuous black borders and dashed black centers on white boards,
 use the [board detector and offline comparison](docs/BOARD_VISION.md).
@@ -198,8 +204,8 @@ With the pinned Python dependencies installed, run from the project root:
 ```
 
 All 55 checks should pass without a player, private videos or display.
-With camera dependencies installed, also run the 37 offline camera, observation and board checks
-using `& .\.venv\Scripts\python.exe -m unittest physical_camera.test_camera physical_camera.test_latency physical_camera.test_observe physical_camera.test_board evaluation.test_board evaluation.test_continuation`.
+With camera dependencies installed, also run the 43 offline camera, observation and board checks
+using `& .\.venv\Scripts\python.exe -m unittest physical_camera.test_camera physical_camera.test_latency physical_camera.test_observe physical_camera.test_board evaluation.test_board evaluation.test_continuation evaluation.test_kappa`.
 See [the testing strategy](docs/TESTING_STRATEGY.md) for setup, change-specific
 routes, all 14 requirements, known failures, passed phone acceptance and pending physical-race checks.
 
