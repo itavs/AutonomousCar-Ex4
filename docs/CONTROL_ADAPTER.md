@@ -1,11 +1,13 @@
 # Tech FPV Car control adapter
 
 Task 9. **Stationary steering verified at 25% in B.6.** The standard dashboard
-offers mock control and two offline packet previews. Only the dedicated
-[Stage B trial](STAGE_B.md) can enable steering output via the CLI.
+offers mock control and two offline packet previews. The dedicated
+[Stage B trial](STAGE_B.md) enables steering-only output via the CLI.
 The [Stage C trial](STAGE_C.md) separately gates one centered motor activation,
 including an opt-in fixed iPhone sequence capped at byte 146.
-Neither Kappa nor the simulator has a path to the adapter.
+The [Stage D trial](STAGE_D.md) combines these two axes under a single
+deadline and a live camera interlock. Neither Kappa nor the simulator
+has a path to the adapter.
 
 ## A. Offline verification
 
@@ -123,7 +125,7 @@ with socket doubles. After unsuccessful earlier trials the owner confirmed
 with return to center. Stage B passed at 25%. In C the owner heard motor
 noise without visible rotation at steps 1 and 2 and with C.2 refresh.
 The owner confirmed forward rotation and a stop in the C.3 stationary test.
-Stages D and E remain pending.
+Stage D has passed offline checks. Its physical check and Stage E remain pending.
 
 1. **B — Stationary steering only.** Obtain separate approval. Check the
    unit label, revision and any vendor or course guidance. Review stop
@@ -141,7 +143,8 @@ Stages D and E remain pending.
    checks of zero demand, braking, link loss and recovery on a supported
    vehicle. Use a clear controlled area and an independent stop method.
    Keep autonomy disconnected. Record each request and actual response.
-3. **D — Calibration.** Follow the [measurement plan](VEHICLE_CONTROL.md#calibration-plan).
+3. **D — Integrated manual control.** Follow the [wheels-clear trial](STAGE_D.md).
+   Ground testing requires separate approval and the [measurement plan](VEHICLE_CONTROL.md#calibration-plan).
    Include app steering setting, both directions, timing uncertainty and
    stopping distance before selecting any physical limits.
 4. **E — Autonomous integration.** Requires independent acceptance of B–D,

@@ -70,7 +70,7 @@ class SteeringDashboard(Dashboard):
     physical_trial = True
     motor_trial = False
 
-    def __init__(self, root, controller, *, read_keys=None, active=window_focus):
+    def __init__(self, root, controller, *, read_keys=None, active=window_focus, feed=None):
         if (controller.motor != self.motor_trial or controller.trial_seconds != TRIAL_S
                 or not self.motor_trial and not controller.transport.steering_only):
             raise ValueError('Mismatched trial dashboard and transport.')
@@ -82,7 +82,7 @@ class SteeringDashboard(Dashboard):
         self.pulse_key = None
         self.wait_for_up = False
         self.center_at = None
-        super().__init__(root, controller, read_keys=read_keys or self.sample_keys)
+        super().__init__(root, controller, feed=feed, read_keys=read_keys or self.sample_keys)
         root.bind('<FocusIn>', self.focus_in)
         root.bind('<ButtonPress-1>', self.restore_tk_focus)
 

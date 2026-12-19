@@ -33,8 +33,10 @@ produced no visible rotation at steps 1–10 according to the owner. Local
 single-packet logs cover steps 1, 2 and 4. The owner reported forward rotation on the
 third iPhone tap. C.2 produced sound without visible wheel rotation.
 The [C.3 fixed sequence](STAGE_C.md) matched all nine payloads. The owner
-confirmed forward rotation and a stop with the wheels clear. Combined manual control,
-autonomous integration and recorded physical races remain pending.
+confirmed forward rotation and a stop with the wheels clear. [Stage D manual
+FPV control](STAGE_D.md) passed offline checks with combined steering and
+propulsion. Its supervised wheels-clear check, ground calibration, autonomous
+integration and recorded physical races remain pending.
 
 SRS-07 interface work: [acceptance Passed for iPhone 17 / Safari](PHONE_VIEWER.md),
 based on the owner's viewing, refresh, Replay and successful disconnect retest.

@@ -59,6 +59,7 @@ class Dashboard:
         self.enter_released = False
         self.sequence = 0
         self.received = None
+        self.frame_attempt = None
         self.attempt = None
         self.image = None
         self.closed = False
@@ -107,7 +108,7 @@ class Dashboard:
         label(right, 'Limits          ' + limits, 11, MUTED, mono=True)
         ramp = 'Propulsion locked' if self.link.steering_only else f'Ramp {cfg.acceleration:.0%}/s'
         if controller.motor:
-            ramp = 'Steering locked at 128'
+            ramp = 'C.3 throttle 128–146' if controller.integrated else 'Steering locked at 128'
         label(right, f'{ramp}    •    Expiry {1000*cfg.expiry_s:.0f} ms', 10, MUTED)
         self.status = label(right, '', 11)
         self.diagnostic = label(right, '', 10, MUTED)
@@ -159,15 +160,22 @@ class Dashboard:
         self.control.toggle_link()
         self.enter_released = False
 
+    def preview_image(self, pixels):
+        from PIL import Image
+
+        image = Image.fromarray(pixels)
+        image.thumbnail((448, 252))
+        return image
+
     def preview(self):
-        from PIL import Image, ImageTk
+        from PIL import ImageTk
 
         packet = self.feed.next(self.sequence, timeout=0)
         if packet:
             self.sequence = packet['sequence']
             self.received = packet['received']
-            image = Image.fromarray(packet['image'])
-            image.thumbnail((448, 252))
+            self.frame_attempt = packet.get('attempt')
+            image = self.preview_image(packet['image'])
             self.image = ImageTk.PhotoImage(image)
             self.screen.delete('all')
             self.screen.create_image(224, 126, image=self.image)

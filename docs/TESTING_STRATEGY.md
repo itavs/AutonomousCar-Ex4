@@ -78,7 +78,7 @@ not completion of those requirements.
 |---|---|---|---|---|
 | SRS-01 | [V](#v-video-quality-and-reference-review), [T](#t-full-video-timing-and-export), [P-A](#p-preliminary-handover-demonstrations): real FPV center and proposed Wheel/Speed | Local videos + desktop browser | Current-road center matches independent review; partial/invalid states honest; timing gates and frame correspondence pass | Baseline Tasks 6-7: functioning overlay and live path; **known** C wrong-road/false rejection and provisional labels limit accuracy acceptance; lecturer review planned |
 | SRS-02 | [S](#s-simulation-regression), [B](#b-repeated-two-domain-benchmark), [P-B](#p-preliminary-handover-demonstrations): video/action closed loop and relevant appearance | Prepared DonkeySim; real videos for visual comparison | Commands visibly change subsequent FPV/motion; continuous straight/turn on same road, documented camera/track similarity and gaps | Baseline Tasks 4-7, smoke and three formal 60 s trials; physical dynamics fidelity uncalibrated |
-| SRS-03 | [H](#h-physical-car-check-before-timed-runs), [R](#r-trackside-physical-race-acceptance) for autonomous physical control from live FPV | Car, adapter, track, capture | Live images generate dispatched commands without human input during a counted run. Measure physical timing. | Candidate adapter tested offline only. Physical control, calibration and autonomous runs remain **planned**. |
+| SRS-03 | [H](#h-physical-car-check-before-timed-runs), [R](#r-trackside-physical-race-acceptance) for autonomous physical control from live FPV | Car, adapter, track, capture | Live images generate dispatched commands without human input during a counted run. Measure physical timing. | Steering and propulsion verified independently on a support. [Combined manual control](STAGE_D.md) checked offline. Autonomous physical acceptance **pending**. |
 | SRS-04 | [P-A/P-B](#p-preliminary-handover-demonstrations): both preliminary demonstrations | Videos/browser and player | Lecturer can see live analysis and separate closed-loop simulation, with commands and limitations explained | Baseline technical demonstrations; current live lecturer acceptance/car-handover record **planned** |
 | SRS-05 | [R](#r-trackside-physical-race-acceptance): strict physical passing lap | Car + actual track + continuous evidence | One complete physical lap strictly <60 s, staying in lane throughout; unresolved boundary events do not establish a pass | **Planned**; simulated <60 s is supporting loop evidence only |
 | SRS-06 | [R](#r-trackside-physical-race-acceptance): laps in 60 s and departures | Same physical setup | Count complete laps by end of agreed 60 s window, record departures and raw/qualified counts; maximize qualified count | **Planned**; Task 7's three simulated circuits are not physical race results |
@@ -413,6 +413,15 @@ focus loss or timeout and no automatic rearming. The owner observed forward
 rotation and a stop. The log shows first neutral at 380.324 ms and disarming.
 For the [official-app observation](../iphone_capture/README.md#stationary-propulsion-observation),
 record gesture count and observed direction separately from packet evidence.
+
+**Stage D offline checks passed. Combined physical validation pending.**
+Run `& .\.venv\Scripts\python.exe -m unittest vehicle_control.test_manual_trial`.
+Follow the [bench procedure](STAGE_D.md) for separate W+A and W+D trials.
+Check forward rotation, turn direction, recentering, stopping and disarming.
+Compare observer notes to the three neutral attempts and timing in the
+private log. Test missed slots, camera loss, stale preview, session changes,
+focus loss and short releases offline. Do not interrupt a physical link
+to exercise a failure case. Bench acceptance cannot establish SRS-03.
 
 **Planned for later stages.** The [physical comparison](PHYSICAL_CAMERA.md#physical-comparison)
 covered all three receivers. Repeat recovery and recording on the selected

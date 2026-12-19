@@ -8,7 +8,8 @@ import time
 from .model import NEUTRAL, VehicleCommand, number
 from .refresh import PERIOD_S
 from .protocol import (APP_PROFILE, CALIBRATION_LEVELS, DEFAULT_PROFILE, PACKET_PROFILES, STEERING_STEP,
-                       IPHONE_THROTTLE, encode, encode_motor, encode_sequence, steering_span, validate)
+                       IPHONE_THROTTLE, encode, encode_combined, encode_motor, encode_sequence,
+                       steering_span, validate)
 
 
 CAR_ENDPOINT = ('172.16.11.1', 23458)
@@ -344,36 +345,41 @@ class MotorTransport(ReferenceTransport):
             self.neutral_at = self.last_accepted_at
         return sent
 
+    def _check_window(self, expires_at):
+        now = self.clock()
+        ttl = MOTOR_INPUT_TTL_S if self.periodic else MOTOR_PULSE_S
+        if self._spent or not number(expires_at) or expires_at > now + ttl:
+            raise PermissionError('Motor command outside its time limit.')
+        if self.pulse_at is not None:
+            if (not self.periodic or self._activation_session != self.session
+                    or self.neutral_at is not None or self.active_packets >= 8
+                    or expires_at > self.pulse_at + self.duration_s
+                    or now < self.last_accepted_at + PERIOD_S / 2
+                    or now >= self.last_accepted_at + MOTOR_INPUT_TTL_S):
+                raise PermissionError('Motor activation spent, stale or outside refresh limits.')
+            target = self.pulse_at + self.active_packets * PERIOD_S
+            if self.iphone_sequence and abs(now - target) >= PERIOD_S / 2:
+                raise PermissionError('Sequence timing outside slot.')
+
+    def _drive_byte(self, demand, index):
+        if self.iphone_sequence:
+            if index >= 8:
+                raise PermissionError('Sequence exhausted.')
+            drive = IPHONE_THROTTLE[index]
+            if not 128 < drive <= 146 or demand.throttle != (drive - 128) / 18:
+                raise ValueError('Unexpected sequence demand.')
+            return drive
+        if demand.throttle != self.step / 10:
+            raise ValueError('Unexpected fixed motor step.')
+        return 128 + self.step
+
     def _packet(self, demand, expires_at):
         if type(demand) is not VehicleCommand or demand.steering:
             raise ValueError('Only centered motor commands are permitted.')
         drive = 128
         if demand != NEUTRAL:
-            now = self.clock()
-            if self.iphone_sequence:
-                if self.active_packets >= 8:
-                    raise PermissionError('Sequence exhausted.')
-                drive = IPHONE_THROTTLE[self.active_packets]
-                if not 128 < drive <= 146 or demand.throttle != (drive - 128) / 18:
-                    raise ValueError('Unexpected sequence demand.')
-                if self.pulse_at is not None:
-                    target = self.pulse_at + self.active_packets * PERIOD_S
-                    if abs(now - target) >= PERIOD_S / 2:
-                        raise PermissionError('Sequence timing outside slot.')
-            else:
-                if demand.throttle != self.step / 10:
-                    raise ValueError('Unexpected fixed motor step.')
-                drive = 128 + self.step
-            ttl = MOTOR_INPUT_TTL_S if self.periodic else MOTOR_PULSE_S
-            if self._spent or not number(expires_at) or expires_at > now + ttl:
-                raise PermissionError('Motor command outside its time limit.')
-            if self.pulse_at is not None:
-                if (not self.periodic or self._activation_session != self.session
-                        or self.neutral_at is not None or self.active_packets >= 8
-                        or expires_at > self.pulse_at + self.duration_s
-                        or now < self.last_accepted_at + PERIOD_S / 2
-                        or now >= self.last_accepted_at + MOTOR_INPUT_TTL_S):
-                    raise PermissionError('Motor activation spent, stale or outside refresh limits.')
+            self._check_window(expires_at)
+            drive = self._drive_byte(demand, self.active_packets)
         payload = (encode_sequence(demand, self.active_packets) if self.iphone_sequence
                    else encode_motor(demand, self.step))
         # Independent full-frame allowlist, including center, throttle and XOR.
@@ -381,4 +387,48 @@ class MotorTransport(ReferenceTransport):
         expected = bytes.fromhex('ca47d500080000006680') + bytes((drive, 128, 0, 0, drive, 153))
         if type(payload) is not bytes or payload != expected:
             raise ValueError('Unexpected motor datagram.')
+        return payload
+
+
+class IntegratedTransport(MotorTransport):
+    """One shared B.6/C.3 window. Steering-only slots never advance the drive sequence."""
+
+    steering_limit = VERIFIED_STEERING.steering_limit
+
+    def __init__(self, *, physical=False, wheels_off_ground=False, independent_cutoff=False,
+                 clock=time.monotonic):
+        if wheels_off_ground is not physical:
+            raise ValueError('Physical manual trials require all wheels off the ground.')
+        super().__init__(MotorConfig.iphone(physical=physical, independent_cutoff=independent_cutoff),
+                         clock=clock)
+        self.drive_packets = 0
+        self.turn = 0.
+
+    @property
+    def mode(self):
+        return 'MANUAL / UDP' if self.physical else 'MANUAL / DRY RUN'
+
+    def submit(self, demand, *, expires_at=None):
+        sent = super().submit(demand, expires_at=expires_at)
+        if demand != NEUTRAL:
+            self.turn = demand.steering
+            self.drive_packets += int(bool(demand.throttle))
+        return sent
+
+    def _packet(self, demand, expires_at):
+        if type(demand) is not VehicleCommand or demand.steering not in (-.25, 0, .25):
+            raise ValueError('Only verified B.6 steering is permitted.')
+        drive = 128
+        if demand != NEUTRAL:
+            self._check_window(expires_at)
+            if (self.turn and self.turn != demand.steering) or (self.drive_packets and not demand.throttle):
+                raise PermissionError('Release must end the entire activation.')
+            if demand.throttle:
+                drive = self._drive_byte(demand, self.drive_packets)
+        payload = encode_combined(demand, self.drive_packets)
+        turn = {-.25: 112, 0: 128, .25: 144}[demand.steering]
+        expected = bytes.fromhex('ca47d5000800000066') + bytes(
+            (turn, drive, 128, 0, 0, turn ^ drive ^ 128, 153))
+        if type(payload) is not bytes or payload != expected:
+            raise ValueError('Unexpected combined datagram.')
         return payload

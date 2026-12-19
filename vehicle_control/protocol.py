@@ -74,6 +74,16 @@ def encode_sequence(demand: VehicleCommand, index: int) -> bytes:
                         _CENTER ^ drive ^ _CENTER, 153)
 
 
+def encode_combined(demand: VehicleCommand, drive_index: int) -> bytes:
+    """Stage D only. Overlay the B.6 turn on a neutral or C.3 drive sample."""
+    if type(demand) is not VehicleCommand or demand.steering not in (-.25, 0, .25):
+        raise ValueError('Unsupported manual turn.')
+    payload = bytearray(encode_sequence(VehicleCommand(0, demand.throttle), drive_index))
+    payload[9] = _CENTER + round(64 * demand.steering)
+    payload[14] = payload[9] ^ payload[10] ^ payload[11]
+    return bytes(payload)
+
+
 def validate(packet: bytes, *, steering_only: bool, steering_limit=STEERING_STEP,
              packet_profile=DEFAULT_PROFILE) -> None:
     """Check fixed fields, profile bounds and parity at the handoff boundary."""

@@ -14,7 +14,7 @@ from uuid import uuid4
 from .model import NEUTRAL, VehicleCommand, VehicleConfig, number
 from .protocol import APP_PROFILE, DEFAULT_PROFILE, IPHONE_THROTTLE, STEERING_STEP
 from .refresh import GUARD_S, LIMIT_S, PERIOD_S, RefreshWindow
-from .transport import MOTOR_INPUT_TTL_S, MotorTransport
+from .transport import MOTOR_INPUT_TTL_S, IntegratedTransport, MotorTransport
 
 
 class VehicleTransport(Protocol):
@@ -130,11 +130,19 @@ class SafetyController:
     """All state transitions and writes are serialized, including expiry."""
 
     def __init__(self, transport: VehicleTransport, config=VehicleConfig(), *,
-                 logger=None, clock=time.monotonic, trial_seconds=None, refresh=False):
+                 logger=None, clock=time.monotonic, trial_seconds=None, refresh=False, video_session=None):
         if trial_seconds is not None and (not number(trial_seconds) or not 0 < trial_seconds <= 15):
             raise ValueError('A single trial must last at most 15 seconds.')
         self.trial_seconds = trial_seconds
         self.motor = isinstance(transport, MotorTransport)
+        self.integrated = isinstance(transport, IntegratedTransport)
+        self.video_session = video_session
+        self.armed_video = None
+        self.held = NEUTRAL
+        self.drive_index = 0
+        if self.integrated and (not callable(video_session) or config.max_steering != transport.steering_limit
+                                or config.expiry_s > MOTOR_INPUT_TTL_S):
+            raise ValueError('Stage D requires a camera gate, verified steering and short input expiry.')
         self.motor_window = (RefreshWindow(duration_s=transport.duration_s)
                              if self.motor and transport.periodic else None)
         self.pulse_end = None
@@ -177,6 +185,8 @@ class SafetyController:
                     limits.update(period_s=PERIOD_S, input_ttl_s=MOTOR_INPUT_TTL_S)
                 if transport.iphone_sequence:
                     limits.update(profile='C.3', throttle_bytes=IPHONE_THROTTLE, throttle_span=18)
+                if self.integrated:
+                    limits.update(profile='D', steering_bytes=(112, 128, 144), camera_required=True)
             if self.refresh:
                 limits.update(profile='B.4', packet_profile=transport.packet_profile,
                               period_s=PERIOD_S, hold_limit_s=LIMIT_S, guard_s=GUARD_S)
@@ -189,6 +199,8 @@ class SafetyController:
 
     @property
     def steering_limit(self):
+        if self.integrated:
+            return self.transport.steering_limit
         if self.motor:
             return 0.
         limit = self.config.max_steering
@@ -246,6 +258,9 @@ class SafetyController:
                 if self.motor and self.transport.pulse_at is not None:
                     row['since_pulse_ms'] = (stamp - self.transport.pulse_at) * 1000
                     row['active_packets'] = self.transport.active_packets
+                    if self.integrated:
+                        row['drive_packets'] = self.transport.drive_packets
+                        row['camera_attempt'] = self.armed_video
                 self.previous_tx = stamp
             self.logger.write(row)
         return self.latest
@@ -268,6 +283,14 @@ class SafetyController:
             self.emergency |= emergency
             return self._stop('emergency stop' if emergency else reason)
 
+    def current_video(self):
+        """Only fresh displayed frames from the armed camera connection qualify."""
+        try:
+            attempt = self.video_session()
+            return attempt if type(attempt) is int and attempt > 0 else None
+        except Exception:
+            return None
+
     def arm(self, *, focused, keys):
         with self.lock:
             if self.closed:
@@ -281,6 +304,10 @@ class SafetyController:
                 return self._stop('restart required') if self.armed else self.latest
             if not focused or keys or not self.transport.connected or (self.logger and self.logger.error):
                 return self._stop('arm blocked')
+            if self.integrated:
+                self.armed_video = self.current_video()
+                if self.armed_video is None:
+                    return self._stop('camera unavailable')
             self.last_tick = self.clock()
             if self.trial_seconds is not None:
                 self.trial_end = self.last_tick + self.trial_seconds
@@ -300,6 +327,11 @@ class SafetyController:
             return self.stop(emergency=True)
         if not focused:
             return self.stop()
+        if self.integrated:
+            if keys - {'w', 'a', 'd'} or {'a', 'd'} <= keys:
+                return self.stop('unexpected or conflicting keys')
+            turn = self.steering_limit * (int('d' in keys) - int('a' in keys))
+            return self._apply(VehicleCommand(turn, int('w' in keys)), issued)
         if self.motor:
             if keys and keys != {'w'}:
                 return self.stop('only W permitted')
@@ -331,6 +363,8 @@ class SafetyController:
                 return self._stop('log failed', request)
             if not self.armed:
                 return self._stop('disarmed', request)
+            if self.integrated and self.current_video() != self.armed_video:
+                return self._stop('camera lost or changed')
             if self.trial_end is not None and now >= self.trial_end:
                 return self._stop('trial ended')
             if self.pulse_end is not None and now >= self.pulse_end:
@@ -365,10 +399,17 @@ class SafetyController:
             return self._publish(reason, request, VehicleCommand(steering, throttle))
 
     def _motor_sample(self, request, issued, now):
-        """Only fresh W samples can refresh propulsion. Never extend the activation."""
-        if request.steering or request.throttle not in (0, self.throttle_limit):
+        """Only current keys may refresh a single, non-extendable window."""
+        if abs(request.steering) not in (0, self.steering_limit) or request.throttle not in (0, self.throttle_limit):
             return self._stop('invalid motor request', request)
-        if not request.throttle:
+        if self.integrated:
+            if ((self.held.throttle and not request.throttle)
+                    or (self.held.steering and self.held.steering != request.steering)):
+                return self._stop('key released or direction changed')
+            self.held = request
+            if request == NEUTRAL and self.latest.reason == 'motor ready' and issued - self.last_tick < PERIOD_S:
+                return self.latest
+        if request == NEUTRAL:
             if self.pulse_end is not None:
                 return self._stop('motor released')
             self.last_tick = issued
@@ -392,14 +433,19 @@ class SafetyController:
                 target = self.pulse_end - self.transport.duration_s + self.sequence_index * PERIOD_S
                 if now >= target + PERIOD_S / 2 or now - issued >= PERIOD_S / 2:
                     return self._stop('sequence slot missed')
-            if self.motor_window.sample(request.throttle, issued, now) is None:
+            if self.motor_window.sample(1, issued, now) is None:
                 return self.latest
         validated = request
         if self.transport.iphone_sequence:
             if self.sequence_index >= 8 or self.sequence_index != self.transport.active_packets:
                 return self._stop('sequence mismatch')
-            drive = IPHONE_THROTTLE[self.sequence_index]
-            validated = VehicleCommand(0, (drive - 128) / 18)
+            if self.integrated and self.drive_index != self.transport.drive_packets:
+                return self._stop('drive sequence mismatch')
+            drive = 128
+            if request.throttle:
+                drive = IPHONE_THROTTLE[self.drive_index]
+                self.drive_index += 1
+            validated = VehicleCommand(request.steering, (drive - 128) / 18)
             self.sequence_index += 1
         return self._publish('motor pulse' if first else 'motor refresh', request, validated)
 
@@ -417,6 +463,8 @@ class SafetyController:
                 self._stop('trial ended')
             elif self.armed and self.pulse_end is not None and self.clock() >= self.pulse_end:
                 self._stop('motor timeout')
+            elif self.armed and self.integrated and self.current_video() != self.armed_video:
+                self._stop('camera lost or changed')
             elif self.armed and self.clock() >= self.deadline:
                 self._stop('watchdog expired')
             elif self.armed and self.refresh and self.refresh.expire(self.clock()):

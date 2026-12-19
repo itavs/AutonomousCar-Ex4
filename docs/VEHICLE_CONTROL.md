@@ -5,7 +5,8 @@ software safeguards with the car switched off. It does not fulfill SRS-03
 or record a race. The default control transport is an in-memory mock.
 The [candidate control adapter](CONTROL_ADAPTER.md) adds two offline
 packet previews. The standard dashboard exposes no physical transmission
-option. The separate [Stage B steering](STAGE_B.md) and [Stage C motor](STAGE_C.md)
+option. The separate [Stage B steering](STAGE_B.md), [Stage C motor](STAGE_C.md)
+and [Stage D combined manual FPV](STAGE_D.md)
 trials each require supervision,
 explicit opt-in and a secured car with all four wheels clear.
 

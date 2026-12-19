@@ -129,7 +129,7 @@ with the car off. Choose one preview at a time.
 ```
 
 Both show **DRY RUN** and disable network output. The steering preview
-blocks propulsion. Physical stopping remains unverified.
+blocks propulsion. Ground stopping remains unverified.
 
 The separate [Stage B steering trial](docs/STAGE_B.md) is prepared for
 supervised validation only. It can transmit real UDP packets after explicit
@@ -151,6 +151,21 @@ an observer at an independent power cutoff.
 ```powershell
 & .\.venv\Scripts\python.exe -m vehicle_control.motor_test --iphone-sequence
 ```
+
+## Stage D manual FPV bench
+
+The owner verified C.3 forward rotation and stopping with the wheels clear.
+Combined physical control is pending. Rehearse W, A/D and W+A or W+D offline
+with a moving test pattern and memory-only commands.
+
+```powershell
+& .\.venv\Scripts\python.exe -m vehicle_control.manual_trial
+```
+
+Add `--camera` for live video with commands still confined to memory.
+Follow the [Stage D checklist](docs/STAGE_D.md) for the separate supervised
+trial. All wheels must be clear and a second person must have an independent
+power cutoff. Ground driving and autonomous output remain disabled.
 
 ## Run the FPV Simulation
 See [simulation setup, smoke test, and measured results](docs/SIMULATION_SETUP.md).
@@ -251,7 +266,7 @@ All 55 checks should pass without a player, private videos or display.
 With camera dependencies installed, also run the 43 offline camera, observation and board checks
 using `& .\.venv\Scripts\python.exe -m unittest physical_camera.test_camera physical_camera.test_latency physical_camera.test_observe physical_camera.test_board evaluation.test_board evaluation.test_continuation evaluation.test_kappa`.
 Run the offline control, protocol, trial and [diagnostic checks](docs/STAGE_B.md#steering-diagnostics) with
-`& .\.venv\Scripts\python.exe -m unittest vehicle_control.test_control vehicle_control.test_protocol vehicle_control.test_stage_b vehicle_control.test_diagnose vehicle_control.test_refresh vehicle_control.test_calibration vehicle_control.test_motor`.
+`& .\.venv\Scripts\python.exe -m unittest vehicle_control.test_control vehicle_control.test_protocol vehicle_control.test_stage_b vehicle_control.test_diagnose vehicle_control.test_refresh vehicle_control.test_calibration vehicle_control.test_motor vehicle_control.test_manual_trial`.
 See [the testing strategy](docs/TESTING_STRATEGY.md) for setup, change-specific
 routes, all 14 requirements, known failures, passed phone acceptance and pending physical-race checks.
 
