@@ -106,6 +106,8 @@ class Dashboard:
         limits = f'{controller.steering_limit:8.2%}  {controller.throttle_limit:8.1%}'
         label(right, 'Limits          ' + limits, 11, MUTED, mono=True)
         ramp = 'Propulsion locked' if self.link.steering_only else f'Ramp {cfg.acceleration:.0%}/s'
+        if controller.motor:
+            ramp = 'Steering locked at 128'
         label(right, f'{ramp}    •    Expiry {1000*cfg.expiry_s:.0f} ms', 10, MUTED)
         self.status = label(right, '', 11)
         self.diagnostic = label(right, '', 10, MUTED)

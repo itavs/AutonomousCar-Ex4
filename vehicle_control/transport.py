@@ -7,7 +7,7 @@ import time
 
 from .model import NEUTRAL, VehicleCommand, number
 from .protocol import (APP_PROFILE, CALIBRATION_LEVELS, DEFAULT_PROFILE, PACKET_PROFILES, STEERING_STEP,
-                       encode, steering_span, validate)
+                       encode, encode_motor, steering_span, validate)
 
 
 CAR_ENDPOINT = ('172.16.11.1', 23458)
@@ -80,7 +80,11 @@ class MemorySocket:
 class ReferenceTransport:
     """The safety controller owns the session. UDP readiness is local only."""
 
+    config_type = LinkConfig
+
     def __init__(self, config=LinkConfig(), *, clock=time.monotonic):
+        if type(config) is not self.config_type:
+            raise ValueError('Configuration does not match the selected transport.')
         self._config = config
         self.clock = clock
         self._socket = None
@@ -183,17 +187,21 @@ class ReferenceTransport:
         self.last_error = type(exc).__name__
         self._release()
 
+    def _packet(self, demand, expires_at):
+        payload = encode(demand, steering_only=self.steering_only, steering_limit=self.steering_limit,
+                         packet_profile=self.packet_profile)
+        validate(payload, steering_only=self.steering_only, steering_limit=self.steering_limit,
+                 packet_profile=self.packet_profile)
+        if self.steering_only and payload[9] != 128 + round(64 * demand.steering):
+            raise ValueError('Encoded steering does not match the validated request.')
+        return payload
+
     def submit(self, demand: VehicleCommand, *, expires_at=None):
         """Return True only on OS acceptance. An idle session sends nothing."""
         if not self.connected:
             raise ConnectionError('No local endpoint.')
         try:
-            payload = encode(demand, steering_only=self.steering_only, steering_limit=self.steering_limit,
-                             packet_profile=self.packet_profile)
-            validate(payload, steering_only=self.steering_only, steering_limit=self.steering_limit,
-                     packet_profile=self.packet_profile)
-            if self.steering_only and payload[9] != 128 + round(64 * demand.steering):
-                raise ValueError('Encoded steering does not match the validated request.')
+            payload = self._packet(demand, expires_at)
             if demand == NEUTRAL and payload[9:11] != b'\x80\x80':
                 raise ValueError('Neutral request encoded as movement.')
             if not self._enabled:
@@ -229,3 +237,68 @@ class ReferenceTransport:
                 self.submit(NEUTRAL)
         finally:
             self._release()
+
+
+MOTOR_PULSE_S = .130
+
+
+@dataclass(frozen=True)
+class MotorConfig:
+    """Stage C has no selectable destination, mixed axes or reverse profile."""
+
+    step: int = 1
+    physical: bool = False
+    host, port = CAR_ENDPOINT
+    packet_profile = VERIFIED_STEERING.packet_profile
+    source_port = VERIFIED_STEERING.source_port
+    steering_only = calibration = False
+    steering_limit = 0.
+
+    def __post_init__(self):
+        if type(self.physical) is not bool or type(self.step) is not int or self.step not in (1, 2):
+            raise ValueError('Select a single stationary motor step of 1 or 2.')
+
+
+class MotorTransport(ReferenceTransport):
+    """One candidate forward datagram per instance, even across reopen or failure."""
+
+    config_type = MotorConfig
+
+    def __init__(self, config=MotorConfig(), *, clock=time.monotonic):
+        super().__init__(config, clock=clock)
+        self._spent = False
+        self.pulse_at = self.neutral_at = None
+
+    @property
+    def step(self):
+        return self._config.step
+
+    @property
+    def mode(self):
+        return 'MOTOR / UDP' if self.physical else 'MOTOR / DRY RUN'
+
+    def submit(self, demand, *, expires_at=None):
+        sent = super().submit(demand, expires_at=expires_at)
+        if self._enabled and demand != NEUTRAL:
+            self.pulse_at = self.last_accepted_at
+        elif self._enabled and self.pulse_at is not None and self.neutral_at is None:
+            self.neutral_at = self.last_accepted_at
+        return sent
+
+    def _packet(self, demand, expires_at):
+        if type(demand) is not VehicleCommand or demand.steering or demand.throttle not in (0, self.step / 10):
+            raise ValueError('Only centered neutral or the selected forward step is permitted.')
+        if demand != NEUTRAL:
+            if self._spent or not number(expires_at) or expires_at > self.clock() + MOTOR_PULSE_S:
+                raise PermissionError('Motor pulse already spent or outside its time limit.')
+            self._spent = True
+        payload = encode_motor(demand, self.step)
+        # Independent full-frame allowlist, including center, throttle and XOR.
+        expected = (
+            bytes.fromhex('ca47d500080000006680808000008099'),
+            bytes.fromhex('ca47d500080000006680818000008199'),
+            bytes.fromhex('ca47d500080000006680828000008299'),
+        )
+        if type(payload) is not bytes or payload != expected[self.step if demand != NEUTRAL else 0]:
+            raise ValueError('Unexpected motor datagram.')
+        return payload

@@ -49,6 +49,16 @@ def encode(demand: VehicleCommand, *, steering_only: bool, steering_limit=STEERI
                         turn ^ drive ^ _CENTER, 153)
 
 
+def encode_motor(demand: VehicleCommand, step: int) -> bytes:
+    """Stage C only. Positive offsets are a hypothesis from the reference mapping."""
+    if (type(demand) is not VehicleCommand or type(step) is not int or step not in (1, 2)
+            or demand.steering != 0 or demand.throttle not in (0, step / 10)):
+        raise ValueError('Invalid stationary motor request.')
+    drive = _CENTER + round(10 * demand.throttle)
+    return _LAYOUT.pack(_SIGNATURE, profile_byte(APP_PROFILE), 102, _CENTER, drive, _CENTER,
+                        _CENTER ^ drive ^ _CENTER, 153)
+
+
 def validate(packet: bytes, *, steering_only: bool, steering_limit=STEERING_STEP,
              packet_profile=DEFAULT_PROFILE) -> None:
     """Check fixed fields, profile bounds and parity at the handoff boundary."""

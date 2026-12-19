@@ -14,6 +14,7 @@ from uuid import uuid4
 from .model import NEUTRAL, VehicleCommand, VehicleConfig, number
 from .protocol import APP_PROFILE, DEFAULT_PROFILE, STEERING_STEP
 from .refresh import GUARD_S, LIMIT_S, PERIOD_S, RefreshWindow
+from .transport import MOTOR_PULSE_S, MotorTransport
 
 
 class VehicleTransport(Protocol):
@@ -133,12 +134,16 @@ class SafetyController:
         if trial_seconds is not None and (not number(trial_seconds) or not 0 < trial_seconds <= 15):
             raise ValueError('A single trial must last at most 15 seconds.')
         self.trial_seconds = trial_seconds
+        self.motor = isinstance(transport, MotorTransport)
+        self.pulse_end = None
+        if self.motor and (trial_seconds != 15 or refresh or config.max_throttle != transport.step / 10):
+            raise ValueError('Stage C requires one fixed step and a 15 s trial.')
         if refresh and (not transport.steering_only or trial_seconds != 15):
             raise ValueError('Refresh requires a 15 s steering-only trial.')
         level = getattr(transport, 'steering_limit', STEERING_STEP)
-        if getattr(transport, 'packet_profile', DEFAULT_PROFILE) == APP_PROFILE and not refresh:
+        if not self.motor and getattr(transport, 'packet_profile', DEFAULT_PROFILE) == APP_PROFILE and not refresh:
             raise ValueError('The official-app profile requires bounded refresh.')
-        if level != STEERING_STEP and (not refresh or config.max_steering != level):
+        if not self.motor and level != STEERING_STEP and (not refresh or config.max_steering != level):
             raise ValueError('Calibration requires matching controller and refresh transport limits.')
         self.refresh = RefreshWindow() if refresh else None
         self.previous_tx = None
@@ -158,6 +163,10 @@ class SafetyController:
         if logger and trial_seconds is not None:
             limits = dict(trial_seconds=trial_seconds, max_throttle=self.throttle_limit,
                           max_steering=self.steering_limit, feedback_available=False)
+            if self.motor:
+                limits.update(profile='C', packet_profile=transport.packet_profile, step=transport.step,
+                              pulse_s=MOTOR_PULSE_S, local_endpoint=transport.local_endpoint,
+                              remote_endpoint=transport.remote_endpoint)
             if self.refresh:
                 limits.update(profile='B.4', packet_profile=transport.packet_profile,
                               period_s=PERIOD_S, hold_limit_s=LIMIT_S, guard_s=GUARD_S)
@@ -170,6 +179,8 @@ class SafetyController:
 
     @property
     def steering_limit(self):
+        if self.motor:
+            return 0.
         limit = self.config.max_steering
         if not self.transport.steering_only:
             return limit
@@ -179,7 +190,7 @@ class SafetyController:
     def throttle_limit(self):
         return 0. if self.transport.steering_only else self.config.max_throttle
 
-    def _publish(self, reason, requested, validated, *, arming=False):
+    def _publish(self, reason, requested, validated, *, arming=False, repeat_neutral=False):
         handoff = 'accepted'
         failed = None
         transmitted = False
@@ -207,7 +218,7 @@ class SafetyController:
                     handoff = 'failed, neutral failed'
             elif reason in ('armed', 'manual'):
                 reason = 'handoff failed'
-        if not self.armed:
+        if not self.armed and (not repeat_neutral or failed is not None):
             self.transport.disarm()
         now = self.clock()
         self.times.append(now)
@@ -216,7 +227,7 @@ class SafetyController:
                                transmitted=transmitted is True)
         if self.logger:
             row = asdict(self.latest)
-            if self.refresh and self.latest.transmitted:
+            if (self.refresh or self.motor) and self.latest.transmitted:
                 # Only the actual payload accepted by sendto, including a successful fallback.
                 stamp = self.transport.last_accepted_at
                 interval = None if self.previous_tx is None else (stamp - self.previous_tx) * 1000
@@ -228,6 +239,13 @@ class SafetyController:
 
     def _stop(self, reason, requested=None):
         self.armed = False
+        if self.motor and self.pulse_end is not None:
+            self.pulse_end = None
+            # Three immediate neutral attempts, individually logged. Never retry motion.
+            for _ in range(2):
+                result = self._publish(reason, requested, NEUTRAL, repeat_neutral=True)
+                if result.handoff != 'accepted':
+                    return result
         return self._publish(reason, requested, NEUTRAL)
 
     def stop(self, reason='focus lost', *, emergency=False):
@@ -244,6 +262,8 @@ class SafetyController:
             if 'space' in keys:
                 self.emergency = True
                 return self._stop('emergency stop')
+            if self.motor and self.emergency:
+                return self.latest
             if self.trial_end is not None:
                 return self._stop('restart required') if self.armed else self.latest
             if not focused or keys or not self.transport.connected or (self.logger and self.logger.error):
@@ -267,6 +287,11 @@ class SafetyController:
             return self.stop(emergency=True)
         if not focused:
             return self.stop()
+        if self.motor:
+            if keys and keys != {'w'}:
+                return self.stop('only W permitted')
+            request = VehicleCommand(0, self.throttle_limit) if keys else NEUTRAL
+            return self._apply(request, issued)
         try:
             request = ManualController.request(keys)
         except ValueError:
@@ -274,6 +299,11 @@ class SafetyController:
         return self.apply(request, issued)
 
     def apply(self, request, issued):
+        if self.motor:
+            return self.stop('manual input required')
+        return self._apply(request, issued)
+
+    def _apply(self, request, issued):
         with self.lock:
             if self.closed:
                 return self.latest
@@ -290,10 +320,14 @@ class SafetyController:
                 return self._stop('disarmed', request)
             if self.trial_end is not None and now >= self.trial_end:
                 return self._stop('trial ended')
+            if self.pulse_end is not None and now >= self.pulse_end:
+                return self._stop('motor timeout')
             if now >= self.deadline or now - issued >= self.config.expiry_s:
                 return self._stop('expired', request)
             if issued < self.last_tick:
                 return self._stop('out of order', request)
+            if self.motor:
+                return self._motor_sample(request, issued, now)
             if self.transport.steering_only and request.throttle:
                 return self._stop('propulsion blocked', request)
             previous = self.latest.validated.throttle
@@ -317,6 +351,22 @@ class SafetyController:
             self.deadline = self._deadline(issued)
             return self._publish(reason, request, VehicleCommand(steering, throttle))
 
+    def _motor_sample(self, request, issued, now):
+        """Under the controller lock. Holding W cannot refresh the pulse or its deadline."""
+        if request.steering or request.throttle not in (0, self.throttle_limit):
+            return self._stop('invalid motor request', request)
+        if self.pulse_end is not None:
+            return self.latest if request.throttle else self._stop('motor released')
+        self.last_tick = issued
+        self.deadline = self._deadline(issued)
+        if not request.throttle:
+            return self._publish('motor ready', NEUTRAL, NEUTRAL)
+        end = issued + MOTOR_PULSE_S
+        if end > self.deadline or now >= end:
+            return self._stop('insufficient pulse time')
+        self.pulse_end = self.deadline = end
+        return self._publish('motor pulse', request, request)
+
     def check(self):
         with self.lock:
             if self.closed:
@@ -329,6 +379,8 @@ class SafetyController:
                 self._stop('session changed')
             elif self.armed and self.trial_end is not None and self.clock() >= self.trial_end:
                 self._stop('trial ended')
+            elif self.armed and self.pulse_end is not None and self.clock() >= self.pulse_end:
+                self._stop('motor timeout')
             elif self.armed and self.clock() >= self.deadline:
                 self._stop('watchdog expired')
             elif self.armed and self.refresh and self.refresh.expire(self.clock()):
@@ -337,6 +389,8 @@ class SafetyController:
 
     def check_interval(self):
         interval = self.config.expiry_s / 5
+        if self.motor:
+            return .005 if self.armed else interval
         if self.refresh and self.armed:
             end = self.refresh.end
             due = self.deadline if end is None else min(self.deadline, end)

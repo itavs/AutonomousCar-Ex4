@@ -401,6 +401,14 @@ Expect synthetic packet, port, omission and timing mismatches to be detected.
 verified A left, D right, return to center and no unintended propulsion.
 This evidence applies only to the stationary steering trial.
 
+**Stage C software checks passed. Physical acceptance pending.**
+Run `& .\.venv\Scripts\python.exe -m unittest vehicle_control.test_motor`
+and [rehearse in memory](STAGE_C.md#rehearse-with-the-car-off). Check the
+single pulse, centered steering, neutral on release or timeout and disarming
+on errors. For the [supported-car test](STAGE_C.md#first-supervised-test),
+record the observer's direction and stop observations alongside the local
+motor log. Missing or ambiguous movement leaves the calibration open.
+
 **Planned for later stages.** The [physical comparison](PHYSICAL_CAMERA.md#physical-comparison)
 covered all three receivers. Repeat recovery and recording on the selected
 TCP default and check long preview delays separately from reception stalls.

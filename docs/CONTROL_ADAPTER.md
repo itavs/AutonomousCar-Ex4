@@ -3,6 +3,7 @@
 Task 9. **Stationary steering verified at 25% in B.6.** The standard dashboard
 offers mock control and two offline packet previews. Only the dedicated
 [Stage B trial](STAGE_B.md) can enable steering output via the CLI.
+The [Stage C trial](STAGE_C.md) separately gates one centered motor pulse.
 Neither Kappa nor the simulator has a path to the adapter.
 
 ## A. Offline verification
@@ -51,8 +52,8 @@ application was never executed.
 | Evidence | Assessment |
 |---|---|
 | Box marked Tech FPV Car, orange SUV with white roof and black camera module with antenna | Consistent with the reported family. No verified model or firmware identifier for our unit. The 6401 designation remains tentative. |
-| Reference IP `172.16.11.1` and stream `rtsp://172.16.11.1/live/ch00_1` | Exact match to the [owner-tested camera](PHYSICAL_CAMERA.md). Both projects use Python. Our PC has verified video reception only. |
-| Reference UDP destination port 23458 and reverse-engineered command format | Candidate for our unit. No manufacturer confirmation, binding test, feedback or evidence of shared controller firmware. |
+| Reference IP `172.16.11.1` and stream `rtsp://172.16.11.1/live/ch00_1` | Exact match to the [owner-tested camera](PHYSICAL_CAMERA.md). Both projects use Python. |
+| Reference UDP destination port 23458 and reverse-engineered command format | B.6 verified stationary steering using the official-app variant with both ports 23458. Manufacturer confirmation and feedback remain unavailable. |
 | Owner reports improved turning with the app's steering setting at 100% versus 30% | No corresponding setting was identified in the script. The adapter does not reproduce that adjustment. |
 
 ## Reference behavior and project decisions
@@ -89,10 +90,10 @@ checks length, fixed fields, bounds and checksum. The
 [transport](../vehicle_control/transport.py) checks neutral centering and
 the movement deadline immediately before local handoff.
 
-- `LinkConfig` accepts a private IPv4 literal and port. The default sink
-  is in memory. The separately gated UDP branch only permits steering
-  validation. Physical propulsion cannot be configured. The standard
-  dashboard never selects that branch.
+- `LinkConfig` accepts a private IPv4 literal and port. Its physical branch
+  permits steering validation only. Stage C uses a separate `MotorConfig`,
+  encoder and byte allowlist. Both default to memory. The standard dashboard
+  never selects physical output.
 - Opening creates a local endpoint without sending. Disarmed sessions
   cannot issue movement. Arming submits neutral first. Reopening changes
   the session number, invalidating prior arming. A UDP socket can remain
@@ -118,7 +119,8 @@ the movement deadline immediately before local handoff.
 preview. The [Stage B launcher and checklist](STAGE_B.md) were tested
 with socket doubles. After unsuccessful earlier trials the owner confirmed
 [B.6 steering](STAGE_B.md#stage-b6-stationary-calibration) in both directions
-with return to center. Stage B passed at 25%. C–E remain pending.
+with return to center. Stage B passed at 25%. C passed offline only.
+Stages D and E remain pending.
 
 1. **B — Stationary steering only.** Obtain separate approval. Check the
    unit label, revision and any vendor or course guidance. Review stop
@@ -131,8 +133,8 @@ with return to center. Stage B passed at 25%. C–E remain pending.
    Record actual wheel direction, centering and any drive-wheel motion.
    Cut power and stop on unexpected behavior, ambiguous response or loss
    of control. Do not infer safety from the UI.
-2. **C — Supervised low-speed manual movement.** Requires accepted B,
-   separate review of a propulsion-capable implementation and independent
+2. **C — Supervised motor calibration.** Start with the [stationary pulse](STAGE_C.md).
+   Ground movement remains outside this test. It requires separate review and independent
    checks of zero demand, braking, link loss and recovery on a supported
    vehicle. Use a clear controlled area and an independent stop method.
    Keep autonomy disconnected. Record each request and actual response.

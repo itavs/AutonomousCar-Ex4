@@ -68,10 +68,12 @@ def window_focus(root, user=None):
 
 class SteeringDashboard(Dashboard):
     physical_trial = True
+    motor_trial = False
 
     def __init__(self, root, controller, *, read_keys=None, active=window_focus):
-        if not controller.transport.steering_only or controller.trial_seconds != TRIAL_S:
-            raise ValueError('Stage B requires the bounded steering profile.')
+        if (controller.motor != self.motor_trial or controller.trial_seconds != TRIAL_S
+                or not self.motor_trial and not controller.transport.steering_only):
+            raise ValueError('Mismatched trial dashboard and transport.')
         self.active = active
         self.refresh = controller.refresh
         self.key_labels = []
@@ -280,7 +282,7 @@ class SteeringDashboard(Dashboard):
 
     def meters(self, demand):
         state = self.focus
-        if self.refresh:
+        if self.refresh or self.motor_trial:
             packet = self.link.last_packet
             encoded = (f'[4] {packet[4]:02X}   Steer {packet[9]} (0x{packet[9]:02X})   Throttle {packet[10]}'
                        if packet else 'No packet yet')
@@ -289,7 +291,7 @@ class SteeringDashboard(Dashboard):
         fields = [
             ('Foreground HWND', f'{state.foreground:#x}'),
             ('Foreground root', f'{state.foreground_root:#x}'),
-            ('Steering HWND', f'{state.steering:#x}'),
+            ('Trial HWND', f'{state.steering:#x}'),
             ('Tk HWND', f'{state.tk_hwnd:#x}'),
             ('Focus eligible', ('NO' if state.blocker else 'YES') +
              ('   (Tk inside)' if state.tk_inside else '   (Tk outside)')),

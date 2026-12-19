@@ -12,7 +12,7 @@ metadata. Work proceeds one task at a time, with user review between tasks.
 6. Add an overlay to RC car video showing the lane center and required Wheel and Speed commands; reverse is not required. **Status: Completed.** Standalone live processing and verified video exports are demonstrated; see [coverage and limitations](VIDEO_OVERLAY.md).
 7. Define the training mechanism and benchmark for the car, both in simulation and on real videos. **Status: Completed.** See [frozen protocol, tuning experiment and measured baseline](TRAINING_BENCHMARK.md); video references are provisional agent-assisted labels and simulation containment checks only the sampled vehicle center.
 8. Define a testing strategy. **Status: Completed.** See [14-requirement traceability, executable routes and planned acceptance](TESTING_STRATEGY.md); physical races/recording remain pending; SRS-07 acceptance passed on iPhone 17 / Safari.
-9. Perform races and record the original video, overlay video, and a CSV with time, frame, wheel, and speed commands at the original video frame rate. **Status: In progress.** The [recorded-video pipeline](RUN_RECORDING.md) is verified. The [physical camera comparison](PHYSICAL_CAMERA.md#physical-comparison) led to PyAV TCP as the default. [Read-only lane observation](LIVE_OBSERVATION.md) passed synthetic RTSP and recorded-input tests. The [white board detector](BOARD_VISION.md) has offline reference results only. Quantitative live accuracy, physical command dispatch, race timing and recorded races remain pending.
+9. Perform races and record the original video, overlay video, and a CSV with time, frame, wheel, and speed commands at the original video frame rate. **Status: In progress.** The [recorded-video pipeline](RUN_RECORDING.md) is verified. The [physical camera comparison](PHYSICAL_CAMERA.md#physical-comparison) led to PyAV TCP as the default. [Read-only lane observation](LIVE_OBSERVATION.md) passed synthetic RTSP and recorded-input tests. The [white board detector](BOARD_VISION.md) has offline reference results only. Quantitative live accuracy, autonomous physical command dispatch, race timing and recorded races remain pending.
 10. Perform a well-recorded classroom demo. **Status: Pending.**
 11. Conclude the assignment with a short description of the framework results. **Status: Pending.**
 
@@ -28,7 +28,8 @@ matched all 429 captured control payloads offline. No physical steering was obse
 The [B.5 bound-port trial](STAGE_B.md#stage-b5-udp-source-port) produced no visible steering.
 The official app steered at rest. [B.6 calibration and PC capture comparison](STAGE_B.md#stage-b6-stationary-calibration)
 passed at 25% with 277 matching PC packets. The owner confirmed both directions,
-centering and no unintended propulsion. Motor calibration, manual motion,
+centering and no unintended propulsion. [Stage C stationary motor calibration](STAGE_C.md)
+passed offline checks. The first supported-car motor trial, manual motion,
 autonomous integration and recorded physical races remain pending.
 
 SRS-07 interface work: [acceptance Passed for iPhone 17 / Safari](PHONE_VIEWER.md),

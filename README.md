@@ -144,6 +144,13 @@ The default profile remains `naomital`. B.5 produced no visible steering.
 For the [B.6 stationary calibration and capture comparison](docs/STAGE_B.md#stage-b6-stationary-calibration),
 start offline with `& .\.venv\Scripts\python.exe -m vehicle_control.steering_test --focus-check --calibrate 25`.
 
+For [Stage C stationary motor calibration](docs/STAGE_C.md), rehearse with the car off.
+The default runs in memory. Physical motor response remains unverified.
+
+```powershell
+& .\.venv\Scripts\python.exe -m vehicle_control.motor_test
+```
+
 ## Run the FPV Simulation
 See [simulation setup, smoke test, and measured results](docs/SIMULATION_SETUP.md).
 
@@ -242,8 +249,8 @@ With the pinned Python dependencies installed, run from the project root:
 All 55 checks should pass without a player, private videos or display.
 With camera dependencies installed, also run the 43 offline camera, observation and board checks
 using `& .\.venv\Scripts\python.exe -m unittest physical_camera.test_camera physical_camera.test_latency physical_camera.test_observe physical_camera.test_board evaluation.test_board evaluation.test_continuation evaluation.test_kappa`.
-Run the 122 offline control, protocol, trial and [diagnostic checks](docs/STAGE_B.md#steering-diagnostics) with
-`& .\.venv\Scripts\python.exe -m unittest vehicle_control.test_control vehicle_control.test_protocol vehicle_control.test_stage_b vehicle_control.test_diagnose vehicle_control.test_refresh vehicle_control.test_calibration`.
+Run the 137 offline control, protocol, trial and [diagnostic checks](docs/STAGE_B.md#steering-diagnostics) with
+`& .\.venv\Scripts\python.exe -m unittest vehicle_control.test_control vehicle_control.test_protocol vehicle_control.test_stage_b vehicle_control.test_diagnose vehicle_control.test_refresh vehicle_control.test_calibration vehicle_control.test_motor`.
 See [the testing strategy](docs/TESTING_STRATEGY.md) for setup, change-specific
 routes, all 14 requirements, known failures, passed phone acceptance and pending physical-race checks.
 
