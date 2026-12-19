@@ -12,7 +12,8 @@ from typing import Protocol
 from uuid import uuid4
 
 from .model import NEUTRAL, VehicleCommand, VehicleConfig, number
-from .protocol import STEERING_STEP
+from .protocol import APP_PROFILE, DEFAULT_PROFILE, STEERING_STEP
+from .refresh import GUARD_S, LIMIT_S, PERIOD_S, RefreshWindow
 
 
 class VehicleTransport(Protocol):
@@ -128,10 +129,19 @@ class SafetyController:
     """All state transitions and writes are serialized, including expiry."""
 
     def __init__(self, transport: VehicleTransport, config=VehicleConfig(), *,
-                 logger=None, clock=time.monotonic, trial_seconds=None):
+                 logger=None, clock=time.monotonic, trial_seconds=None, refresh=False):
         if trial_seconds is not None and (not number(trial_seconds) or not 0 < trial_seconds <= 15):
             raise ValueError('A single trial must last at most 15 seconds.')
         self.trial_seconds = trial_seconds
+        if refresh and (not transport.steering_only or trial_seconds != 15):
+            raise ValueError('Refresh requires a 15 s steering-only trial.')
+        level = getattr(transport, 'steering_limit', STEERING_STEP)
+        if getattr(transport, 'packet_profile', DEFAULT_PROFILE) == APP_PROFILE and not refresh:
+            raise ValueError('The official-app profile requires bounded refresh.')
+        if level != STEERING_STEP and (not refresh or config.max_steering != level):
+            raise ValueError('Calibration requires matching controller and refresh transport limits.')
+        self.refresh = RefreshWindow() if refresh else None
+        self.previous_tx = None
         self.trial_end = None
         self.transport = transport
         self.session = transport.session
@@ -146,14 +156,24 @@ class SafetyController:
         self.times = deque(maxlen=1024)
         self.latest = None
         if logger and trial_seconds is not None:
-            logger.write(dict(trial_seconds=trial_seconds, max_throttle=self.throttle_limit,
-                              max_steering=self.steering_limit, feedback_available=False))
+            limits = dict(trial_seconds=trial_seconds, max_throttle=self.throttle_limit,
+                          max_steering=self.steering_limit, feedback_available=False)
+            if self.refresh:
+                limits.update(profile='B.4', packet_profile=transport.packet_profile,
+                              period_s=PERIOD_S, hold_limit_s=LIMIT_S, guard_s=GUARD_S)
+                if transport.physical and transport.source_port is not None:
+                    limits.update(profile='B.6' if transport.calibration else 'B.5',
+                                  local_endpoint=transport.local_endpoint,
+                                  remote_endpoint=transport.remote_endpoint)
+            logger.write(limits)
         self._stop('startup')
 
     @property
     def steering_limit(self):
         limit = self.config.max_steering
-        return min(limit, STEERING_STEP) if self.transport.steering_only else limit
+        if not self.transport.steering_only:
+            return limit
+        return min(limit, self.transport.steering_limit if self.refresh else STEERING_STEP)
 
     @property
     def throttle_limit(self):
@@ -167,7 +187,10 @@ class SafetyController:
             if arming:
                 self.transport.arm()
             prior = self.transport.accepted
-            transmitted = self.transport.submit(validated, expires_at=self.deadline)
+            expiry = self.deadline
+            if self.refresh and self.refresh.end is not None:
+                expiry = min(expiry, self.refresh.end)
+            transmitted = self.transport.submit(validated, expires_at=expiry)
             if self.transport.accepted == prior:
                 handoff = 'idle'
         except Exception:
@@ -192,7 +215,15 @@ class SafetyController:
                                self.transport.connected, requested, validated, handoff, failed,
                                transmitted=transmitted is True)
         if self.logger:
-            self.logger.write(asdict(self.latest))
+            row = asdict(self.latest)
+            if self.refresh and self.latest.transmitted:
+                # Only the actual payload accepted by sendto, including a successful fallback.
+                stamp = self.transport.last_accepted_at
+                interval = None if self.previous_tx is None else (stamp - self.previous_tx) * 1000
+                row.update(packet_hex=self.transport.last_packet.hex(' '), tx_s=stamp - self.start,
+                           interval_ms=interval)
+                self.previous_tx = stamp
+            self.logger.write(row)
         return self.latest
 
     def _stop(self, reason, requested=None):
@@ -273,9 +304,18 @@ class SafetyController:
                         else math.copysign(magnitude, request.throttle))
             limit = self.steering_limit
             steering = min(limit, max(-limit, request.steering))
+            reason = 'manual'
+            if self.refresh:
+                if steering and self.refresh.direction not in (0, steering):
+                    return self._stop('release before changing direction')
+                reason = self.refresh.sample(steering, issued, now)
+                if reason is None:
+                    return self.latest
+                if self.refresh.end is None:
+                    steering = 0
             self.last_tick = issued
             self.deadline = self._deadline(issued)
-            return self._publish('manual', request, VehicleCommand(steering, throttle))
+            return self._publish(reason, request, VehicleCommand(steering, throttle))
 
     def check(self):
         with self.lock:
@@ -291,6 +331,17 @@ class SafetyController:
                 self._stop('trial ended')
             elif self.armed and self.clock() >= self.deadline:
                 self._stop('watchdog expired')
+            elif self.armed and self.refresh and self.refresh.expire(self.clock()):
+                # Center even if Tk stalls. Do not renew the input watchdog here.
+                self._publish('hold limit', NEUTRAL, NEUTRAL)
+
+    def check_interval(self):
+        interval = self.config.expiry_s / 5
+        if self.refresh and self.armed:
+            end = self.refresh.end
+            due = self.deadline if end is None else min(self.deadline, end)
+            return max(0, min(interval, due - self.clock()))
+        return interval
 
     def snapshot(self):
         with self.lock:
@@ -329,7 +380,7 @@ class Watchdog:
         self.thread = Thread(target=self._run, name='control-watchdog', daemon=True)
 
     def _run(self):
-        while not self.done.wait(self.controller.config.expiry_s / 5):
+        while not self.done.wait(self.controller.check_interval()):
             self.controller.check()
 
     def __enter__(self):

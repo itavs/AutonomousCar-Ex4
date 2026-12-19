@@ -1,0 +1,2 @@
+pymobiledevice3==11.78.1
+python-pcapng==2.1.1

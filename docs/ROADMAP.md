@@ -22,7 +22,13 @@ physical recording. The owner subsequently confirmed live Kappa observation
 on the handmade track. The [manual control bench](VEHICLE_CONTROL.md)
 and [candidate control adapter](CONTROL_ADAPTER.md) passed offline checks.
 The owner tried the offline steering preview. The [Stage B launcher](STAGE_B.md)
-is prepared and tested with mock sockets. Supervised physical steering, manual motion, calibration,
+armed with a live preview. Early trials showed no visible steering response.
+The [Stage B.4 official-app profile](STAGE_B.md#stage-b4-packet-comparison)
+matched all 429 captured control payloads offline. No physical steering was observed.
+The [B.5 bound-port trial](STAGE_B.md#stage-b5-udp-source-port) produced no visible steering.
+The official app steered at rest. [B.6 calibration and PC capture comparison](STAGE_B.md#stage-b6-stationary-calibration)
+passed at 25% with 277 matching PC packets. The owner confirmed both directions,
+centering and no unintended propulsion. Motor calibration, manual motion,
 autonomous integration and recorded physical races remain pending.
 
 SRS-07 interface work: [acceptance Passed for iPhone 17 / Safari](PHONE_VIEWER.md),

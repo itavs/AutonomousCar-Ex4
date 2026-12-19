@@ -81,7 +81,8 @@ Initial searches for the app name, package name and
 authorized PC integration or open-source control library with verified
 compatibility. The owner subsequently supplied a [community reference](CONTROL_ADAPTER.md#external-evidence-and-attribution)
 with matching video settings and a candidate UDP interface. Offline
-packet checks passed. Compatibility with our car remains unverified.
+packet checks passed. The owner subsequently verified [stationary steering
+at 25%](STAGE_B.md#stage-b6-stationary-calibration) on this car.
 
 Before enabling a physical transport, match the unit's label, manual,
 controller revision and available firmware details to a supported vendor

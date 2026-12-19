@@ -6,15 +6,32 @@ import socket
 import time
 
 from .model import NEUTRAL, VehicleCommand, number
-from .protocol import encode, validate
+from .protocol import (APP_PROFILE, CALIBRATION_LEVELS, DEFAULT_PROFILE, PACKET_PROFILES, STEERING_STEP,
+                       encode, steering_span, validate)
+
+
+CAR_ENDPOINT = ('172.16.11.1', 23458)
+CAR_NETWORK = IPv4Network('172.16.11.0/24')
+
+
+def check_endpoints(local, remote):
+    """Reject wildcard, unrelated routes and silent port substitution."""
+    if (len(local) != 2 or local[1] != CAR_ENDPOINT[1] or tuple(remote) != CAR_ENDPOINT
+            or IPv4Address(local[0]) not in CAR_NETWORK
+            or local[0] in (CAR_ENDPOINT[0], '172.16.11.0', '172.16.11.255')):
+        raise ValueError('Unexpected UDP endpoints. Check the direct vehicle Wi-Fi route.')
 
 
 @dataclass(frozen=True)
 class LinkConfig:
-    host: str = '172.16.11.1'
-    port: int = 23458
+    host: str = CAR_ENDPOINT[0]
+    port: int = CAR_ENDPOINT[1]
     steering_only: bool = True
     physical: bool = False
+    steering_limit: float = STEERING_STEP
+    packet_profile: str = DEFAULT_PROFILE
+    source_port: int | None = None
+    calibration: bool = False
 
     def __post_init__(self):
         if type(self.host) is not str or not any(
@@ -28,6 +45,26 @@ class LinkConfig:
             raise ValueError('Profile switches must be boolean.')
         if self.physical and not self.steering_only:
             raise ValueError('Physical propulsion is disabled.')
+        if type(self.calibration) is not bool:
+            raise ValueError('Select a fixed calibration mode.')
+        steering_span(self.steering_limit, self.packet_profile if self.calibration else DEFAULT_PROFILE)
+        if self.calibration and (self.source_port is None or self.steering_limit not in CALIBRATION_LEVELS.values()):
+            raise ValueError('Calibration requires a fixed source port and a supported calibration level.')
+        if self.packet_profile not in PACKET_PROFILES or (
+                self.packet_profile != DEFAULT_PROFILE and not self.steering_only):
+            raise ValueError('Invalid profile for this transport.')
+        if not self.steering_only and self.steering_limit != STEERING_STEP:
+            raise ValueError('Calibration requires steering-only mode.')
+        if self.source_port is not None and (
+                type(self.source_port) is not int or self.source_port != CAR_ENDPOINT[1]
+                or (self.host, self.port) != CAR_ENDPOINT or self.packet_profile != APP_PROFILE
+                or (not self.calibration and self.steering_limit != .125)):
+            raise ValueError('Bound steering trials require official-app and the fixed vehicle endpoints.')
+
+
+# B.6 passed on the supported car at this single level. Network output stays opt-in.
+VERIFIED_STEERING = LinkConfig(packet_profile=APP_PROFILE, source_port=23458,
+                               calibration=True, steering_limit=.25)
 
 
 class MemorySocket:
@@ -54,6 +91,8 @@ class ReferenceTransport:
         self.failures = 0
         self.last_error = None
         self.last_packet = None
+        self.last_accepted_at = None
+        self.local_endpoint = self.remote_endpoint = None
 
     @property
     def physical(self):
@@ -62,6 +101,22 @@ class ReferenceTransport:
     @property
     def steering_only(self):
         return self._config.steering_only
+
+    @property
+    def steering_limit(self):
+        return self._config.steering_limit
+
+    @property
+    def packet_profile(self):
+        return self._config.packet_profile
+
+    @property
+    def source_port(self):
+        return self._config.source_port
+
+    @property
+    def calibration(self):
+        return self._config.calibration
 
     @property
     def mode(self):
@@ -78,15 +133,29 @@ class ReferenceTransport:
         self._enabled = False
         self._stop_only = False
         self.last_packet = None
+        self.last_accepted_at = None
+        self.local_endpoint = self.remote_endpoint = None
         try:
             if self.physical:
                 self._socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
                 self._socket.setblocking(False)
+                if self.source_port is not None:
+                    if hasattr(socket, 'SO_EXCLUSIVEADDRUSE'):
+                        self._socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+                    self._socket.bind(('0.0.0.0', self.source_port))
+                    # UDP connect selects the local route. It is not a handshake.
+                    self._socket.connect(CAR_ENDPOINT)
+                    local, remote = self._socket.getsockname(), self._socket.getpeername()
+                    check_endpoints(local, remote)
+                    self.local_endpoint, self.remote_endpoint = local, remote
             else:
                 self._socket = MemorySocket()
             self.session += 1
         except Exception as exc:
             self._fault(exc)
+            if self.source_port is not None:
+                raise ConnectionError(f'Cannot verify UDP port {self.source_port}. Check for a port '
+                                      f'conflict and connect to the vehicle Wi-Fi. {exc}') from exc
             raise ConnectionError('UDP setup failed.') from exc
 
     def arm(self):
@@ -119,8 +188,12 @@ class ReferenceTransport:
         if not self.connected:
             raise ConnectionError('No local endpoint.')
         try:
-            payload = encode(demand, steering_only=self.steering_only)
-            validate(payload, steering_only=self.steering_only)
+            payload = encode(demand, steering_only=self.steering_only, steering_limit=self.steering_limit,
+                             packet_profile=self.packet_profile)
+            validate(payload, steering_only=self.steering_only, steering_limit=self.steering_limit,
+                     packet_profile=self.packet_profile)
+            if self.steering_only and payload[9] != 128 + round(64 * demand.steering):
+                raise ValueError('Encoded steering does not match the validated request.')
             if demand == NEUTRAL and payload[9:11] != b'\x80\x80':
                 raise ValueError('Neutral request encoded as movement.')
             if not self._enabled:
@@ -144,6 +217,7 @@ class ReferenceTransport:
                 self._fault(exc)
             raise ConnectionError('Datagram rejected or local write failed.') from exc
         self.last_packet = payload
+        self.last_accepted_at = self.clock()
         self.accepted += 1
         if self._stop_only:
             self._release()

@@ -12,11 +12,19 @@ from unittest.mock import MagicMock, Mock, patch
 from .control import ControlLogger, ManualController, MockTransport, SafetyController
 from .dashboard import Dashboard, demand_text, held_keys
 from .model import NEUTRAL, VehicleCommand, VehicleConfig
-from .steering_test import PULSE_S, QUIET_S, TRIAL_S, SteeringDashboard, main
+from .steering_test import (PULSE_S, QUIET_S, TRIAL_S, SteeringDashboard, WindowFocus,
+                            main, window_focus)
 from .transport import LinkConfig, ReferenceTransport
 
 
 class KeyboardTests(unittest.TestCase):
+    def test_labels_match_same_down_bits_as_gate(self):
+        labels = []
+        keys = held_keys(strict=True, labels=labels,
+                         get_state=lambda c: 0x8001 if c in (16, 160, 44, 65, 88) else 1)
+        self.assertEqual(keys, {'shortcut', 'a', 'other'})
+        self.assertEqual(labels, ['PrintScreen', 'a', 'VK_0x58', 'LShift'])
+
     def test_current_down_bit_and_extra_key_gate(self):
         self.assertEqual(held_keys(strict=True, get_state=lambda code: 1), set())
         for code in (16, 17, 18, 44, 91, 92, 161, 163, 165):
@@ -53,6 +61,9 @@ class KeyboardTests(unittest.TestCase):
     def test_cli_requires_both_exact_flags_before_opening(self):
         with patch('socket.socket') as factory, patch('tkinter.Tk') as root, redirect_stderr(StringIO()):
             for args in ([], ['--physical-steering'], ['--wheels-off-ground'],
+                         ['--focus-check', '--physical-steering'],
+                         ['--focus-check', '--wheels-off-ground'],
+                         ['--focus-check', '--physical-steering', '--wheels-off-ground'],
                          ['--physical', '--wheels-off-ground'],
                          ['--physical-steering', '--wheels-off-ground', '--max-throttle', '1']):
                 with self.assertRaises(SystemExit) as caught:
@@ -60,6 +71,47 @@ class KeyboardTests(unittest.TestCase):
                 self.assertEqual(caught.exception.code, 2)
             factory.assert_not_called()
             root.assert_not_called()
+
+    @patch('vehicle_control.steering_test.sys.platform', 'win32')
+    def test_focus_check_opens_no_socket_and_writes_no_log(self):
+        with patch('socket.socket') as factory, patch('tkinter.Tk'), patch('builtins.print'), \
+                patch('vehicle_control.steering_test.ControlLogger') as logger, \
+                patch('vehicle_control.steering_test.FocusCheckDashboard') as dashboard:
+            dashboard.return_value.error = None
+            main(['--focus-check'])
+            self.assertFalse(dashboard.call_args.args[1].transport.physical)
+            logger.assert_not_called()
+            factory.assert_not_called()
+
+
+class WindowTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Mock()
+        self.root.winfo_id.return_value = 11
+        self.root.focus_displayof.return_value.winfo_toplevel.return_value = self.root
+        self.user = Mock()
+        self.user.GetAncestor.side_effect = lambda hwnd, flag: {10: 10, 11: 10, 12: 10, 20: 20}.get(hwnd)
+
+    def sample(self, hwnd):
+        self.user.GetForegroundWindow.return_value = hwnd
+        return window_focus(self.root, self.user)
+
+    def test_wrapper_tk_and_child_share_only_their_own_root(self):
+        for foreground in (10, 11, 12):
+            self.assertEqual(self.sample(foreground), WindowFocus(foreground, 10, 10, 11, True))
+            self.assertFalse(self.sample(foreground).blocker)
+        self.assertEqual(self.sample(20).blocker, 'Another window is foreground')
+        self.assertTrue(all(call.args[1] == 2 for call in self.user.GetAncestor.call_args_list))
+
+    def test_missing_handles_and_unrelated_tk_windows_fail_closed(self):
+        self.assertEqual(self.sample(None).blocker, 'No foreground window')
+        self.assertEqual(self.sample(999).blocker, 'Foreground root unavailable')
+        self.root.focus_displayof.return_value = Mock()
+        self.assertTrue(self.sample(10).blocker)
+        self.root.focus_displayof.side_effect = tk.TclError()
+        self.assertTrue(self.sample(10).blocker)
+        self.root.winfo_id.return_value = 999
+        self.assertEqual(self.sample(10).blocker, 'Steering HWND unavailable')
 
 
 class TrialTests(unittest.TestCase):
@@ -78,7 +130,7 @@ class TrialTests(unittest.TestCase):
         self.control = SafetyController(self.link, clock=lambda: self.now, trial_seconds=TRIAL_S)
         self.addCleanup(self.control.shutdown)
         self.ui = SteeringDashboard(self.root, self.control, read_keys=lambda: self.keys.copy(),
-                                    active=lambda root: self.active)
+                                    active=lambda root: WindowFocus(1, 1 if self.active else 2, 1, 3, True))
 
     def tick(self, *keys, dt=.05):
         self.now += dt
@@ -97,6 +149,77 @@ class TrialTests(unittest.TestCase):
         packets = [call.args[0] for call in self.socket.sendto.call_args_list]
         self.assertTrue(all(packet[10] == 128 and 124 <= packet[9] <= 132 for packet in packets))
         return [packet[9] for packet in packets]
+
+    def test_prearm_blur_restarts_quiet_period_and_updates_live_reason(self):
+        self.tick()
+        self.tick(dt=QUIET_S)
+        self.ui.blur()
+        self.active = False
+        self.tick('d')
+        self.assertEqual(self.ui.pressed, 'not sampled')
+        self.ui.event.config.assert_called_with(text='Another window is foreground')
+        self.assertIsNone(self.control.trial_end)
+        self.active = True
+        self.ui.focus_in(None)
+        self.tick('d')
+        self.assertEqual(self.ui.pressed, 'd')
+        self.assertEqual(self.ui.blocker, 'Release all keys')
+        self.tick()
+        self.tick(dt=QUIET_S / 2)
+        self.assertEqual(self.ui.arm_button.config.call_args.kwargs['state'], 'disabled')
+        self.tick(dt=QUIET_S / 2)
+        self.ui.event.config.assert_called_with(text='Ready for explicit arm click')
+        self.assertEqual(self.ui.arm_button.config.call_args.kwargs['state'], 'normal')
+        self.socket.sendto.assert_not_called()
+        self.ui.arm_once()
+        self.assertTrue(self.control.armed)
+
+    def test_click_can_request_tk_focus_only_inside_native_window(self):
+        self.ui.active = Mock(return_value=WindowFocus(22, 22, 1, 3, False))
+        self.ui.restore_tk_focus(None)
+        self.root.focus_set.assert_not_called()
+        self.ui.active.return_value = WindowFocus(1, 1, 1, 3, False)
+        self.tick()
+        self.assertIn('Tk focus', self.ui.blocker)
+        self.ui.restore_tk_focus(None)
+        self.root.focus_set.assert_called_once_with()
+        self.root.focus_force.assert_not_called()
+        self.socket.sendto.assert_not_called()
+
+    def test_foreground_change_during_arm_click_rejects_and_resets(self):
+        self.tick()
+        self.tick(dt=QUIET_S)
+        self.ui.active = Mock(side_effect=[WindowFocus(1, 1, 1, 3, True),
+                                           WindowFocus(2, 2, 1, 3, True)])
+        self.ui.arm_once()
+        self.assertIsNone(self.ui.quiet_since)
+        self.assertEqual(self.ui.blocker, 'Another window is foreground')
+        self.socket.sendto.assert_not_called()
+
+    def test_short_key_and_focus_events_invalidate_quiet_even_between_polls(self):
+        self.tick()
+        self.tick(dt=QUIET_S)
+        self.ui.key_event(Mock(keycode=88))
+        self.ui.arm_once()
+        self.tick()
+        self.tick(dt=QUIET_S)
+        self.ui.blur()
+        self.ui.focus_in(None)
+        self.ui.arm_once()
+        self.socket.sendto.assert_not_called()
+
+    def test_closed_link_and_log_error_explain_disabled_button(self):
+        self.tick()
+        self.control.logger = Mock(error=OSError())
+        self.tick(dt=QUIET_S)
+        self.assertEqual(self.ui.blocker, 'Control log failed')
+        self.ui.arm_once()
+        self.control.logger = None
+        self.link.close()
+        self.tick()
+        self.assertEqual(self.ui.blocker, 'Local endpoint closed')
+        self.ui.arm_once()
+        self.socket.sendto.assert_not_called()
 
     def test_no_enter_arm_or_held_key_at_click(self):
         self.tick('enter')
@@ -195,6 +318,8 @@ class TrialTests(unittest.TestCase):
         self.tick(dt=QUIET_S)
         self.ui.arm_once()
         self.assertFalse(self.control.armed)
+        self.assertEqual(self.ui.blocker, 'Trial ended - restart required')
+        self.ui.event.config.assert_called_with(text='focus lost')
         self.assertEqual(self.turns(), [128, 124, 128])
 
     def test_space_overrides_shortcut_and_throttle(self):

@@ -21,15 +21,21 @@ CONTROLS = {87: 'w', 83: 's', 65: 'a', 68: 'd', 37: 'left', 38: 'up',
 SHORTCUTS = {16, 17, 18, 44, 91, 92, *range(160, 166)}
 
 
-def held_keys(*, strict=False, get_state=None):
+def held_keys(*, strict=False, get_state=None, labels=None):
     """Use current down bits only. Never store raw keyboard state between polls."""
     down = get_state or ctypes.windll.user32.GetAsyncKeyState
-    keys = {key for code, key in CONTROLS.items() if down(code) & 0x8000}
-    if strict and any(down(code) & 0x8000 for code in range(8, 255)
-                      if code not in CONTROLS and code not in SHORTCUTS):
-        keys.add('other')
-    if any(down(code) & 0x8000 for code in SHORTCUTS):
-        keys.add('shortcut')
+    codes = range(8, 255) if strict else CONTROLS.keys() | SHORTCUTS
+    pressed = {code for code in codes if down(code) & 0x8000}
+    keys = {CONTROLS.get(c, 'shortcut' if c in SHORTCUTS else 'other') for c in pressed}
+    if labels is not None:
+        names = {16: 'Shift', 17: 'Ctrl', 18: 'Alt', 44: 'PrintScreen', 91: 'LWin', 92: 'RWin',
+                 160: 'LShift', 161: 'RShift', 162: 'LCtrl', 163: 'RCtrl', 164: 'LAlt', 165: 'RAlt'}
+        # Suppress duplicate aggregate modifier names. Unrelated keys stay numeric.
+        for code in (16, 17, 18):
+            side = 160 + 2 * (code - 16)
+            if pressed & {side, side + 1}:
+                pressed.discard(code)
+        labels.extend(names.get(c, CONTROLS.get(c, f'VK_0x{c:02X}')) for c in sorted(pressed))
     return keys
 
 
@@ -85,7 +91,8 @@ class Dashboard:
         left.pack(side='left', fill='both')
         right = tk.Frame(main, bg=PANEL, padx=16, pady=12)
         right.pack(side='left', fill='both', expand=True, padx=(14, 0))
-        label(left, 'CAMERA   /   OBSERVATION ONLY' if feed else 'INPUT   /   HOLD TO REQUEST', 10, MUTED, True)
+        self.panel_title = label(left, 'CAMERA   /   OBSERVATION ONLY' if feed else
+                                 'INPUT   /   HOLD TO REQUEST', 10, MUTED, True)
         self.screen = tk.Canvas(left, width=448, height=252, bg=BG, highlightthickness=0)
         self.screen.pack(pady=8)
         self.camera = label(left, 'Camera off    /    FPS —    /    Age —', 10, MUTED)
@@ -109,7 +116,7 @@ class Dashboard:
             self.connection.pack(fill='x', pady=(10, 0))
         self.wire = label(root, '', 11, GREEN, mono=True)
         self.instructions(label)
-        root.after(0, self.update)
+        self.update_job = root.after(0, self.update)
 
     def instructions(self, label):
         drive = 'W / S  Propulsion blocked' if self.link.steering_only else 'W / S  Forward / reverse'
@@ -133,6 +140,9 @@ class Dashboard:
         if not self.closed:
             self.closed = True
             self.control.shutdown()
+            if self.update_job is not None:
+                self.root.after_cancel(self.update_job)
+                self.update_job = None
             self.root.quit()
 
     def blur(self, event=None):
@@ -205,7 +215,14 @@ class Dashboard:
     def focused(self):
         return self.root.focus_displayof() is not None
 
+    def event_text(self, decision):
+        return decision.reason
+
+    def poll_delay_ms(self):
+        return 40 if self.link.mode == 'MOCK' else 50
+
     def update(self):
+        self.update_job = None
         if self.closed:
             return
         camera_ok = self.feed is None or self.preview()
@@ -219,7 +236,7 @@ class Dashboard:
         requested = decision.requested if decision.armed else NEUTRAL
         self.state.config(text='ARMED' if decision.armed else 'DISARMED',
                           fg=GREEN if decision.armed else AMBER)
-        self.event.config(text=decision.reason)
+        self.event.config(text=self.event_text(decision))
         self.stop_label.config(text='EMERGENCY STOP LATCHED' if decision.emergency else 'Emergency stop clear',
                                fg=RED if decision.emergency else MUTED)
         self.request.config(text='Requested       ' + demand_text(requested))
@@ -237,4 +254,4 @@ class Dashboard:
         self.connection.config(text=('Disconnect ' if decision.connected else 'Reconnect ') + name)
         if not self.feed:
             self.meters(decision.validated)
-        self.root.after(40 if self.link.mode == 'MOCK' else 50, self.update)
+        self.update_job = self.root.after(self.poll_delay_ms(), self.update)

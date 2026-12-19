@@ -1,6 +1,6 @@
 # Tech FPV Car control adapter
 
-Task 9. **Physical compatibility is unverified.** The standard dashboard
+Task 9. **Stationary steering verified at 25% in B.6.** The standard dashboard
 offers mock control and two offline packet previews. Only the dedicated
 [Stage B trial](STAGE_B.md) can enable steering output via the CLI.
 Neither Kappa nor the simulator has a path to the adapter.
@@ -58,7 +58,9 @@ application was never executed.
 ## Reference behavior and project decisions
 
 The script describes 16-byte datagrams. Offsets are zero-based.
-The fixed prefix occupies bytes 0–8 (`ca 47 d5 00 00 00 00 00 66`).
+The default prefix occupies bytes 0–8 (`ca 47 d5 00 00 00 00 00 66`).
+The [Stage B.4 official-app profile](STAGE_B.md#stage-b4-packet-comparison)
+changes only byte 4 to `08` and requires neutral throttle.
 Byte 9 controls steering and byte 10 controls throttle. Both are centered
 at 128. Bytes 11–13 are `80 00 00`. Byte 14 is the XOR of bytes 9, 10
 and 11. Byte 15 is `99`. This check detects some corruptions and provides
@@ -66,7 +68,7 @@ no authentication or delivery guarantee.
 
 | Behavior | Reference script | Our independent implementation |
 |---|---|---|
-| Steering | A decrements and D increments by 4, limited to 64–192 | Center plus rounded 64 × signed demand. Steering-only caps the offset at four counts even if the UI limit is higher. |
+| Steering | A decrements and D increments by 4, limited to 64–192 | Center plus rounded 64 × signed demand. Steering-only defaults to four counts. [B.3](STAGE_B.md#stage-b3-steering-calibration) also permits eight or sixteen counts. [B.6](STAGE_B.md#stage-b6-stationary-calibration) requires explicit selection of 16, 24, 32 or 38 counts in the bound official-app mode. |
 | Throttle | W selects 138, S selects 118, stop selects 128 | Manual preview uses center plus rounded 10 × signed demand. Intermediate values are a project interpolation. At the default 30% cap the range is 125–131. Steering-only always requires 128. |
 | Inputs | Raw serializer clamps to byte range. Keyboard state persists until changed. Space clears throttle, X also centers. | Reject invalid or conflicting requests. Hold to drive. Release clears the corresponding axis. Space overrides smoothing and disarms both axes. |
 | Cadence | Immediate key sends and a nominal 50 ms refresh inside the frame loop. Camera or GUI delays can postpone it. | Preview schedules another poll after 50 ms. Only fresh armed samples refresh commands. No replay queue or background repetition of the last motion. This is a scheduling target. |
@@ -114,7 +116,9 @@ the movement deadline immediately before local handoff.
 
 **Stage A passed offline.** The owner also reported a successful steering
 preview. The [Stage B launcher and checklist](STAGE_B.md) were tested
-with socket doubles. Physical execution of B–E remains pending.
+with socket doubles. After unsuccessful earlier trials the owner confirmed
+[B.6 steering](STAGE_B.md#stage-b6-stationary-calibration) in both directions
+with return to center. Stage B passed at 25%. C–E remain pending.
 
 1. **B — Stationary steering only.** Obtain separate approval. Check the
    unit label, revision and any vendor or course guidance. Review stop

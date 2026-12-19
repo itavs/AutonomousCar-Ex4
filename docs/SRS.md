@@ -91,6 +91,7 @@ is a project choice. The owner reports successful live [Kappa](KAPPA.md)
 observation. The [manual control bench](VEHICLE_CONTROL.md) tests software
 demands, limits and faults offline. The [candidate UDP adapter](CONTROL_ADAPTER.md)
 has passed Stage A with test doubles. The separate [Stage B trial](STAGE_B.md)
-permits bounded steering requests only. Its physical test is pending.
-Hardware compatibility, actuation,
-stop behavior, calibration and autonomous race evidence remain open.
+permits bounded steering requests only. B.6 passed at 25% on the supported
+vehicle. The owner observed both directions, recentering and no unintended
+propulsion. Motor response, stop behavior, calibration and autonomous race
+evidence remain open.

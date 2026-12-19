@@ -375,14 +375,31 @@ Expect 21 additional passing tests. Verify neutral bytes, direction,
 zero propulsion in steering-only mode, expiry at handoff and fresh
 arming after a session change. No vehicle packets are needed. Use the
 [staged gates](CONTROL_ADAPTER.md#supervised-validation-plan) before
-any physical test. All stages after A remain pending.
+any physical test. Earlier steering trials through B.5 showed no visible response.
+Run `& .\.venv\Scripts\python.exe -m unittest vehicle_control.test_diagnose`
+for six [offline packet and timing checks](STAGE_B.md#steering-diagnostics).
 
 **Stage B software check.** All 19 checks passed at `ccdddf2`.
 Run `& .\.venv\Scripts\python.exe -m unittest vehicle_control.test_stage_b`
-for 19 offline checks before considering the [Stage B procedure](STAGE_B.md).
+for 28 offline checks including window handles and pre-arm focus recovery.
+Repeat the [Windows focus check](STAGE_B.md#diagnose-focus-on-windows-without-udp)
+with a second window before considering the supervised procedure.
 Verify blocked propulsion, fresh arming, focus and screenshot handling,
 neutral release and trial expiry with test doubles. The physical launcher
 requires separate supervision. Never use it for an automated check.
+For [Stage B.5](STAGE_B.md#stage-b5-udp-source-port) run
+`& .\.venv\Scripts\python.exe -m unittest vehicle_control.test_refresh`.
+Check all 41 tests including both profiles, port conflicts, endpoint validation, level selection, expiry, release, watchdog, focus loss and packet logs.
+For [B.6 calibration](STAGE_B.md#stage-b6-stationary-calibration), run
+`& .\.venv\Scripts\python.exe -m unittest vehicle_control.test_calibration`.
+Verify all four fixed levels, throttle rejection at command and packet boundaries,
+neutral on timeout, stop latch and disarm on focus loss or stalled input.
+With [the isolated capture environment](../iphone_capture/README.md) and TShark, run
+`& .\.local\iphone\Scripts\python.exe -m unittest iphone_capture.test_capture iphone_capture.test_pc`.
+Expect synthetic packet, port, omission and timing mismatches to be detected.
+**B.6 passed at 25%.** All 277 PC packets matched the trial log. The owner
+verified A left, D right, return to center and no unintended propulsion.
+This evidence applies only to the stationary steering trial.
 
 **Planned for later stages.** The [physical comparison](PHYSICAL_CAMERA.md#physical-comparison)
 covered all three receivers. Repeat recovery and recording on the selected

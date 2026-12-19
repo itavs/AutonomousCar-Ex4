@@ -129,12 +129,20 @@ with the car off. Choose one preview at a time.
 ```
 
 Both show **DRY RUN** and disable network output. The steering preview
-blocks propulsion. Vehicle compatibility and physical stopping are unverified.
+blocks propulsion. Physical stopping remains unverified.
 
 The separate [Stage B steering trial](docs/STAGE_B.md) is prepared for
 supervised validation only. It can transmit real UDP packets after explicit
 opt-in and a separate arm click. Secure the car with all four wheels off
-the ground and prepare an independent power cutoff. Physical testing is pending.
+the ground and prepare an independent power cutoff. The owner verified B.6
+at 25% with the bound official-app profile. For [Windows focus diagnostics](docs/STAGE_B.md#diagnose-focus-on-windows-without-udp)
+without network output, run
+`& .\.venv\Scripts\python.exe -m vehicle_control.steering_test --focus-check`.
+For the [Stage B.5 offline check](docs/STAGE_B.md#stage-b5-udp-source-port)
+append `--refresh --packet-profile official-app --steering-percent 12.5 --source-port 23458`.
+The default profile remains `naomital`. B.5 produced no visible steering.
+For the [B.6 stationary calibration and capture comparison](docs/STAGE_B.md#stage-b6-stationary-calibration),
+start offline with `& .\.venv\Scripts\python.exe -m vehicle_control.steering_test --focus-check --calibrate 25`.
 
 ## Run the FPV Simulation
 See [simulation setup, smoke test, and measured results](docs/SIMULATION_SETUP.md).
@@ -234,8 +242,8 @@ With the pinned Python dependencies installed, run from the project root:
 All 55 checks should pass without a player, private videos or display.
 With camera dependencies installed, also run the 43 offline camera, observation and board checks
 using `& .\.venv\Scripts\python.exe -m unittest physical_camera.test_camera physical_camera.test_latency physical_camera.test_observe physical_camera.test_board evaluation.test_board evaluation.test_continuation evaluation.test_kappa`.
-Run the 60 offline control, protocol and trial checks with
-`& .\.venv\Scripts\python.exe -m unittest vehicle_control.test_control vehicle_control.test_protocol vehicle_control.test_stage_b`.
+Run the 122 offline control, protocol, trial and [diagnostic checks](docs/STAGE_B.md#steering-diagnostics) with
+`& .\.venv\Scripts\python.exe -m unittest vehicle_control.test_control vehicle_control.test_protocol vehicle_control.test_stage_b vehicle_control.test_diagnose vehicle_control.test_refresh vehicle_control.test_calibration`.
 See [the testing strategy](docs/TESTING_STRATEGY.md) for setup, change-specific
 routes, all 14 requirements, known failures, passed phone acceptance and pending physical-race checks.
 
