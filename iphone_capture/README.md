@@ -27,7 +27,56 @@ USB pairing without starting a new one. No capture starts with this command.
 & .\.local\iphone\Scripts\python.exe -m iphone_capture --check
 ```
 
-## Supervised stationary session
+## Stationary propulsion observation
+
+This separate capture uses only the official app for input. Close the app
+and all PC vehicle clients first. Secure the car with **all four wheels
+off the ground**, keep clear of moving parts and have a second person watch
+the wheels with an independent power cutoff. Connect the unlocked iPhone to
+the PC via USB. Only the phone should join the vehicle Wi-Fi.
+
+```powershell
+& .\.local\iphone\Scripts\python.exe -m iphone_capture --propulsion --seconds 60
+```
+
+1. At **READY**, open WL Tech FPV Car. Leave steering centered and controls
+   untouched for five seconds. Wait for **NEUTRAL SEEN**. If absent, abort.
+2. Use only the forward input. Keep the app setting fixed and note it.
+   Start with the smallest brief, steady input and release fully. Wait at
+   least three seconds between attempts. Count each tap. Only if everything
+   is stationary and clear may you try a slightly larger input.
+3. **Release at the first visible rotation and make no further attempts.**
+   The observer notes direction and whether the wheels stopped. Cut power
+   immediately on reverse, unexpected steering, sustained spin, distress,
+   loss of control or uncertainty. Never hold a stalled motor to collect data.
+4. If safe, allow several seconds of neutral traffic, close the app and
+   switch the car off well before the timer ends. Keep USB connected.
+   The capture program cannot stop the vehicle. After capture, enter the
+   number of taps and direction of the final wheel motion, for example
+   `3 forward`. Use `none` for no rotation, `reverse` for backward rotation
+   or `unclear` for uncertainty. Enter alone skips attribution.
+
+Only outgoing IPv4 traffic to the car is saved, separate from the steering
+baseline, under `runs/iphone/<session>/propulsion.pcapng`. Keep all files
+local. For offline analysis of the newest propulsion session, for example
+with three taps ending in forward rotation, run
+
+```powershell
+& .\.local\iphone\Scripts\python.exe -m iphone_capture.propulsion --attempts 3 --outcome forward
+```
+
+The timeline inventories all outgoing channels. The propulsion report
+checks the observed official UDP layout on port 23458, XOR, steering,
+throttle values and consecutive counts. It measures rate and elapsed time
+from first active packet to first neutral, plus following neutral count.
+It compares exact active packets against the Stage C encoder without
+changing its limits. Byte sign is reported separately from observed motion.
+The first tested rotating byte requires matched gesture counts, distinct
+increasing constant offsets, centered steering and a neutral return. A
+ramp gives a sequence, not an exact onset byte. The result cannot establish
+an absolute motor threshold, motor run time or receipt by the vehicle.
+
+## Supervised stationary steering session
 
 1. Keep the official WL Tech FPV Car app fully closed. Secure all four wheels
    clear of the ground, with an observer and independent power cutoff.

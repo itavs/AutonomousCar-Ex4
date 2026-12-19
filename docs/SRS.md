@@ -93,6 +93,9 @@ demands, limits and faults offline. The [candidate UDP adapter](CONTROL_ADAPTER.
 has passed Stage A with test doubles. The separate [Stage B trial](STAGE_B.md)
 permits bounded steering requests only. B.6 passed at 25% on the supported
 vehicle. The owner observed both directions, recentering and no unintended
-propulsion. The [Stage C stationary motor trial](STAGE_C.md) passed offline
-checks only. Motor response, stop behavior, calibration and autonomous
+propulsion. The [Stage C stationary motor trial](STAGE_C.md) produced sound
+without visible rotation at steps 1 and 2 and with C.2 refresh.
+The C.3 sequence matched the iPhone payloads and the owner observed
+forward wheel rotation and a stop on the support. Combined operation,
+ground calibration and autonomous
 race evidence remain open.

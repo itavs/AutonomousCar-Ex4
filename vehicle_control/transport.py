@@ -6,8 +6,9 @@ import socket
 import time
 
 from .model import NEUTRAL, VehicleCommand, number
+from .refresh import PERIOD_S
 from .protocol import (APP_PROFILE, CALIBRATION_LEVELS, DEFAULT_PROFILE, PACKET_PROFILES, STEERING_STEP,
-                       encode, encode_motor, steering_span, validate)
+                       IPHONE_THROTTLE, encode, encode_motor, encode_sequence, steering_span, validate)
 
 
 CAR_ENDPOINT = ('172.16.11.1', 23458)
@@ -239,35 +240,77 @@ class ReferenceTransport:
             self._release()
 
 
-MOTOR_PULSE_S = .130
+MOTOR_LIMIT_S = .130
+MOTOR_GUARD_S = .005
+MOTOR_PULSE_S = MOTOR_LIMIT_S - MOTOR_GUARD_S
+MOTOR_REFRESH_LIMIT_S = .400
+MOTOR_REFRESH_GUARD_S = .020
+MOTOR_INPUT_TTL_S = 2 * PERIOD_S
 
 
 @dataclass(frozen=True)
 class MotorConfig:
     """Stage C has no selectable destination, mixed axes or reverse profile."""
 
-    step: int = 1
+    step: int | None = 1
     physical: bool = False
+    periodic: bool = False
+    iphone_sequence: bool = False
+    independent_cutoff: bool = False
     host, port = CAR_ENDPOINT
     packet_profile = VERIFIED_STEERING.packet_profile
     source_port = VERIFIED_STEERING.source_port
     steering_only = calibration = False
     steering_limit = 0.
 
+    @classmethod
+    def iphone(cls, *, physical=False, independent_cutoff=False):
+        return cls(step=None, physical=physical, periodic=True, iphone_sequence=True,
+                   independent_cutoff=independent_cutoff)
+
     def __post_init__(self):
-        if type(self.physical) is not bool or type(self.step) is not int or self.step not in (1, 2):
-            raise ValueError('Select a single stationary motor step of 1 or 2.')
+        if any(type(flag) is not bool for flag in (self.physical, self.periodic, self.iphone_sequence,
+                                                   self.independent_cutoff)):
+            raise ValueError('Motor interlocks require explicit boolean values.')
+        if self.iphone_sequence:
+            if self.step is not None or not self.periodic or self.independent_cutoff != self.physical:
+                raise ValueError('Fixed sequence only. Physical use requires independent cutoff.')
+        elif self.independent_cutoff or type(self.step) is not int or not 1 <= self.step <= 10:
+            raise ValueError('Select one stationary motor step from 1 through 10.')
 
 
 class MotorTransport(ReferenceTransport):
-    """One candidate forward datagram per instance, even across reopen or failure."""
+    """One activation per instance. Center, disarm or session change ends it."""
 
     config_type = MotorConfig
 
     def __init__(self, config=MotorConfig(), *, clock=time.monotonic):
         super().__init__(config, clock=clock)
+        self.active_packets = 0
+        self.last_drive = None
         self._spent = False
+        self._activation_session = None
         self.pulse_at = self.neutral_at = None
+
+    @property
+    def periodic(self):
+        return self._config.periodic
+
+    @property
+    def iphone_sequence(self):
+        return self._config.iphone_sequence
+
+    @property
+    def max_demand(self):
+        return 1.0 if self.iphone_sequence else self.step / 10
+
+    @property
+    def limit_s(self):
+        return MOTOR_REFRESH_LIMIT_S if self.periodic else MOTOR_LIMIT_S
+
+    @property
+    def duration_s(self):
+        return self.limit_s - MOTOR_REFRESH_GUARD_S if self.periodic else MOTOR_PULSE_S
 
     @property
     def step(self):
@@ -277,28 +320,65 @@ class MotorTransport(ReferenceTransport):
     def mode(self):
         return 'MOTOR / UDP' if self.physical else 'MOTOR / DRY RUN'
 
+    def disarm(self):
+        if self.pulse_at is not None:
+            self._spent = True
+        self._activation_session = None
+        super().disarm()
+
     def submit(self, demand, *, expires_at=None):
-        sent = super().submit(demand, expires_at=expires_at)
+        before = self.accepted
+        try:
+            sent = super().submit(demand, expires_at=expires_at)
+        except ConnectionError:
+            self._spent = True
+            raise
         if self._enabled and demand != NEUTRAL:
-            self.pulse_at = self.last_accepted_at
-        elif self._enabled and self.pulse_at is not None and self.neutral_at is None:
+            if self.pulse_at is None:
+                self.pulse_at = self.last_accepted_at
+                self._activation_session = self.session
+            self.active_packets += 1
+            self.last_drive = self.last_packet[10]
+        elif self.accepted != before and self.pulse_at is not None and self.neutral_at is None:
+            self._spent = True
             self.neutral_at = self.last_accepted_at
         return sent
 
     def _packet(self, demand, expires_at):
-        if type(demand) is not VehicleCommand or demand.steering or demand.throttle not in (0, self.step / 10):
-            raise ValueError('Only centered neutral or the selected forward step is permitted.')
+        if type(demand) is not VehicleCommand or demand.steering:
+            raise ValueError('Only centered motor commands are permitted.')
+        drive = 128
         if demand != NEUTRAL:
-            if self._spent or not number(expires_at) or expires_at > self.clock() + MOTOR_PULSE_S:
-                raise PermissionError('Motor pulse already spent or outside its time limit.')
-            self._spent = True
-        payload = encode_motor(demand, self.step)
+            now = self.clock()
+            if self.iphone_sequence:
+                if self.active_packets >= 8:
+                    raise PermissionError('Sequence exhausted.')
+                drive = IPHONE_THROTTLE[self.active_packets]
+                if not 128 < drive <= 146 or demand.throttle != (drive - 128) / 18:
+                    raise ValueError('Unexpected sequence demand.')
+                if self.pulse_at is not None:
+                    target = self.pulse_at + self.active_packets * PERIOD_S
+                    if abs(now - target) >= PERIOD_S / 2:
+                        raise PermissionError('Sequence timing outside slot.')
+            else:
+                if demand.throttle != self.step / 10:
+                    raise ValueError('Unexpected fixed motor step.')
+                drive = 128 + self.step
+            ttl = MOTOR_INPUT_TTL_S if self.periodic else MOTOR_PULSE_S
+            if self._spent or not number(expires_at) or expires_at > now + ttl:
+                raise PermissionError('Motor command outside its time limit.')
+            if self.pulse_at is not None:
+                if (not self.periodic or self._activation_session != self.session
+                        or self.neutral_at is not None or self.active_packets >= 8
+                        or expires_at > self.pulse_at + self.duration_s
+                        or now < self.last_accepted_at + PERIOD_S / 2
+                        or now >= self.last_accepted_at + MOTOR_INPUT_TTL_S):
+                    raise PermissionError('Motor activation spent, stale or outside refresh limits.')
+        payload = (encode_sequence(demand, self.active_packets) if self.iphone_sequence
+                   else encode_motor(demand, self.step))
         # Independent full-frame allowlist, including center, throttle and XOR.
-        expected = (
-            bytes.fromhex('ca47d500080000006680808000008099'),
-            bytes.fromhex('ca47d500080000006680818000008199'),
-            bytes.fromhex('ca47d500080000006680828000008299'),
-        )
-        if type(payload) is not bytes or payload != expected[self.step if demand != NEUTRAL else 0]:
+        # With bytes 9 and 11 both at 128, the XOR must equal the throttle byte.
+        expected = bytes.fromhex('ca47d500080000006680') + bytes((drive, 128, 0, 0, drive, 153))
+        if type(payload) is not bytes or payload != expected:
             raise ValueError('Unexpected motor datagram.')
         return payload

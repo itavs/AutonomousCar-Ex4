@@ -395,19 +395,24 @@ For [B.6 calibration](STAGE_B.md#stage-b6-stationary-calibration), run
 Verify all four fixed levels, throttle rejection at command and packet boundaries,
 neutral on timeout, stop latch and disarm on focus loss or stalled input.
 With [the isolated capture environment](../iphone_capture/README.md) and TShark, run
-`& .\.local\iphone\Scripts\python.exe -m unittest iphone_capture.test_capture iphone_capture.test_pc`.
+`& .\.local\iphone\Scripts\python.exe -m unittest iphone_capture.test_capture iphone_capture.test_pc iphone_capture.test_propulsion`.
 Expect synthetic packet, port, omission and timing mismatches to be detected.
 **B.6 passed at 25%.** All 277 PC packets matched the trial log. The owner
 verified A left, D right, return to center and no unintended propulsion.
 This evidence applies only to the stationary steering trial.
 
-**Stage C software checks passed. Physical acceptance pending.**
+**Stage C.3 stationary physical verification passed.**
 Run `& .\.venv\Scripts\python.exe -m unittest vehicle_control.test_motor`
-and [rehearse in memory](STAGE_C.md#rehearse-with-the-car-off). Check the
-single pulse, centered steering, neutral on release or timeout and disarming
-on errors. For the [supported-car test](STAGE_C.md#first-supervised-test),
+and [rehearse C.3 in memory](STAGE_C.md). Check the nine reference payloads,
+centered steering and termination on missed slots. For the supervised test,
 record the observer's direction and stop observations alongside the local
-motor log. Missing or ambiguous movement leaves the calibration open.
+motor log. Stop at the first visible rotation or on any ambiguity.
+Single packets and C.2 produced no reported rotation. Verify 20 Hz target refresh,
+at most eight packets in one activation, neutral on release, stale input,
+focus loss or timeout and no automatic rearming. The owner observed forward
+rotation and a stop. The log shows first neutral at 380.324 ms and disarming.
+For the [official-app observation](../iphone_capture/README.md#stationary-propulsion-observation),
+record gesture count and observed direction separately from packet evidence.
 
 **Planned for later stages.** The [physical comparison](PHYSICAL_CAMERA.md#physical-comparison)
 covered all three receivers. Repeat recovery and recording on the selected

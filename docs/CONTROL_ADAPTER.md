@@ -3,7 +3,8 @@
 Task 9. **Stationary steering verified at 25% in B.6.** The standard dashboard
 offers mock control and two offline packet previews. Only the dedicated
 [Stage B trial](STAGE_B.md) can enable steering output via the CLI.
-The [Stage C trial](STAGE_C.md) separately gates one centered motor pulse.
+The [Stage C trial](STAGE_C.md) separately gates one centered motor activation,
+including an opt-in fixed iPhone sequence capped at byte 146.
 Neither Kappa nor the simulator has a path to the adapter.
 
 ## A. Offline verification
@@ -119,7 +120,9 @@ the movement deadline immediately before local handoff.
 preview. The [Stage B launcher and checklist](STAGE_B.md) were tested
 with socket doubles. After unsuccessful earlier trials the owner confirmed
 [B.6 steering](STAGE_B.md#stage-b6-stationary-calibration) in both directions
-with return to center. Stage B passed at 25%. C passed offline only.
+with return to center. Stage B passed at 25%. In C the owner heard motor
+noise without visible rotation at steps 1 and 2 and with C.2 refresh.
+The owner confirmed forward rotation and a stop in the C.3 stationary test.
 Stages D and E remain pending.
 
 1. **B — Stationary steering only.** Obtain separate approval. Check the
@@ -133,7 +136,7 @@ Stages D and E remain pending.
    Record actual wheel direction, centering and any drive-wheel motion.
    Cut power and stop on unexpected behavior, ambiguous response or loss
    of control. Do not infer safety from the UI.
-2. **C — Supervised motor calibration.** Start with the [stationary pulse](STAGE_C.md).
+2. **C — Supervised motor calibration.** Use the [stationary sequence](STAGE_C.md).
    Ground movement remains outside this test. It requires separate review and independent
    checks of zero demand, braking, link loss and recovery on a supported
    vehicle. Use a clear controlled area and an independent stop method.

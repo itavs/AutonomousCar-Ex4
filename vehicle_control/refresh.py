@@ -1,4 +1,4 @@
-"""Stage B.2 timing policy. Only the safety controller advances it, under its lock."""
+"""Bounded refresh grid. Only the safety controller advances it, under its lock."""
 
 from dataclasses import dataclass
 
@@ -14,6 +14,7 @@ class RefreshWindow:
     direction: float = 0
     end: float | None = None
     next_at: float = 0
+    duration_s: float = LIMIT_S - GUARD_S
 
     def expire(self, now):
         if self.end is None or now < self.end:
@@ -30,7 +31,7 @@ class RefreshWindow:
             return 'release' if released else 'manual'
         if not self.direction:
             self.direction = direction
-            self.end = issued + (LIMIT_S - GUARD_S)
+            self.end = issued + self.duration_s
             self.next_at = issued
         if self.expire(now):
             return 'hold limit'

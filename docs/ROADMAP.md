@@ -29,7 +29,11 @@ The [B.5 bound-port trial](STAGE_B.md#stage-b5-udp-source-port) produced no visi
 The official app steered at rest. [B.6 calibration and PC capture comparison](STAGE_B.md#stage-b6-stationary-calibration)
 passed at 25% with 277 matching PC packets. The owner confirmed both directions,
 centering and no unintended propulsion. [Stage C stationary motor calibration](STAGE_C.md)
-passed offline checks. The first supported-car motor trial, manual motion,
+produced no visible rotation at steps 1–10 according to the owner. Local
+single-packet logs cover steps 1, 2 and 4. The owner reported forward rotation on the
+third iPhone tap. C.2 produced sound without visible wheel rotation.
+The [C.3 fixed sequence](STAGE_C.md) matched all nine payloads. The owner
+confirmed forward rotation and a stop with the wheels clear. Combined manual control,
 autonomous integration and recorded physical races remain pending.
 
 SRS-07 interface work: [acceptance Passed for iPhone 17 / Safari](PHONE_VIEWER.md),

@@ -12,9 +12,9 @@ from typing import Protocol
 from uuid import uuid4
 
 from .model import NEUTRAL, VehicleCommand, VehicleConfig, number
-from .protocol import APP_PROFILE, DEFAULT_PROFILE, STEERING_STEP
+from .protocol import APP_PROFILE, DEFAULT_PROFILE, IPHONE_THROTTLE, STEERING_STEP
 from .refresh import GUARD_S, LIMIT_S, PERIOD_S, RefreshWindow
-from .transport import MOTOR_PULSE_S, MotorTransport
+from .transport import MOTOR_INPUT_TTL_S, MotorTransport
 
 
 class VehicleTransport(Protocol):
@@ -135,9 +135,12 @@ class SafetyController:
             raise ValueError('A single trial must last at most 15 seconds.')
         self.trial_seconds = trial_seconds
         self.motor = isinstance(transport, MotorTransport)
+        self.motor_window = (RefreshWindow(duration_s=transport.duration_s)
+                             if self.motor and transport.periodic else None)
         self.pulse_end = None
-        if self.motor and (trial_seconds != 15 or refresh or config.max_throttle != transport.step / 10):
-            raise ValueError('Stage C requires one fixed step and a 15 s trial.')
+        self.sequence_index = 0
+        if self.motor and (trial_seconds != 15 or refresh or config.max_throttle != transport.max_demand):
+            raise ValueError('Stage C requires matching motor limits and a 15 s trial.')
         if refresh and (not transport.steering_only or trial_seconds != 15):
             raise ValueError('Refresh requires a 15 s steering-only trial.')
         level = getattr(transport, 'steering_limit', STEERING_STEP)
@@ -164,9 +167,16 @@ class SafetyController:
             limits = dict(trial_seconds=trial_seconds, max_throttle=self.throttle_limit,
                           max_steering=self.steering_limit, feedback_available=False)
             if self.motor:
-                limits.update(profile='C', packet_profile=transport.packet_profile, step=transport.step,
-                              pulse_s=MOTOR_PULSE_S, local_endpoint=transport.local_endpoint,
+                limits.update(profile='C.2' if self.motor_window else 'C',
+                              packet_profile=transport.packet_profile, step=transport.step,
+                              pulse_s=transport.duration_s, guard_s=transport.limit_s-transport.duration_s,
+                              limit_s=transport.limit_s,
+                              local_endpoint=transport.local_endpoint,
                               remote_endpoint=transport.remote_endpoint)
+                if self.motor_window:
+                    limits.update(period_s=PERIOD_S, input_ttl_s=MOTOR_INPUT_TTL_S)
+                if transport.iphone_sequence:
+                    limits.update(profile='C.3', throttle_bytes=IPHONE_THROTTLE, throttle_span=18)
             if self.refresh:
                 limits.update(profile='B.4', packet_profile=transport.packet_profile,
                               period_s=PERIOD_S, hold_limit_s=LIMIT_S, guard_s=GUARD_S)
@@ -233,6 +243,9 @@ class SafetyController:
                 interval = None if self.previous_tx is None else (stamp - self.previous_tx) * 1000
                 row.update(packet_hex=self.transport.last_packet.hex(' '), tx_s=stamp - self.start,
                            interval_ms=interval)
+                if self.motor and self.transport.pulse_at is not None:
+                    row['since_pulse_ms'] = (stamp - self.transport.pulse_at) * 1000
+                    row['active_packets'] = self.transport.active_packets
                 self.previous_tx = stamp
             self.logger.write(row)
         return self.latest
@@ -352,20 +365,43 @@ class SafetyController:
             return self._publish(reason, request, VehicleCommand(steering, throttle))
 
     def _motor_sample(self, request, issued, now):
-        """Under the controller lock. Holding W cannot refresh the pulse or its deadline."""
+        """Only fresh W samples can refresh propulsion. Never extend the activation."""
         if request.steering or request.throttle not in (0, self.throttle_limit):
             return self._stop('invalid motor request', request)
-        if self.pulse_end is not None:
-            return self.latest if request.throttle else self._stop('motor released')
-        self.last_tick = issued
-        self.deadline = self._deadline(issued)
         if not request.throttle:
+            if self.pulse_end is not None:
+                return self._stop('motor released')
+            self.last_tick = issued
+            self.deadline = self._deadline(issued)
             return self._publish('motor ready', NEUTRAL, NEUTRAL)
-        end = issued + MOTOR_PULSE_S
-        if end > self.deadline or now >= end:
-            return self._stop('insufficient pulse time')
-        self.pulse_end = self.deadline = end
-        return self._publish('motor pulse', request, request)
+        first = self.pulse_end is None
+        if first:
+            end = issued + self.transport.duration_s
+            if end > self.trial_end or now >= end:
+                return self._stop('insufficient pulse time')
+            self.pulse_end = end
+        elif not self.motor_window:
+            return self.latest
+        self.last_tick = issued
+        self.deadline = min(self._deadline(issued), self.pulse_end)
+        if self.motor_window:
+            self.deadline = min(self.deadline, issued + MOTOR_INPUT_TTL_S)
+            if now >= self.deadline:
+                return self._stop('expired')
+            if self.transport.iphone_sequence:
+                target = self.pulse_end - self.transport.duration_s + self.sequence_index * PERIOD_S
+                if now >= target + PERIOD_S / 2 or now - issued >= PERIOD_S / 2:
+                    return self._stop('sequence slot missed')
+            if self.motor_window.sample(request.throttle, issued, now) is None:
+                return self.latest
+        validated = request
+        if self.transport.iphone_sequence:
+            if self.sequence_index >= 8 or self.sequence_index != self.transport.active_packets:
+                return self._stop('sequence mismatch')
+            drive = IPHONE_THROTTLE[self.sequence_index]
+            validated = VehicleCommand(0, (drive - 128) / 18)
+            self.sequence_index += 1
+        return self._publish('motor pulse' if first else 'motor refresh', request, validated)
 
     def check(self):
         with self.lock:
@@ -390,7 +426,9 @@ class SafetyController:
     def check_interval(self):
         interval = self.config.expiry_s / 5
         if self.motor:
-            return .005 if self.armed else interval
+            if not self.armed:
+                return interval
+            return max(0., min(.005, self.deadline - self.clock()))
         if self.refresh and self.armed:
             end = self.refresh.end
             due = self.deadline if end is None else min(self.deadline, end)
@@ -434,7 +472,14 @@ class Watchdog:
         self.thread = Thread(target=self._run, name='control-watchdog', daemon=True)
 
     def _run(self):
-        while not self.done.wait(self.controller.check_interval()):
+        while not self.done.is_set():
+            delay = self.controller.check_interval()
+            if self.controller.motor and self.controller.armed and delay <= .005:
+                # Event.wait(5 ms) often overshot by a scheduler tick on the test PC.
+                if delay > 0:
+                    time.sleep(delay)
+            elif self.done.wait(delay):
+                return
             self.controller.check()
 
     def __enter__(self):
@@ -443,5 +488,9 @@ class Watchdog:
 
     def __exit__(self, *args):
         self.done.set()
+        if self.controller.motor:
+            # Request neutral before joining a possibly sleeping monitor.
+            self.controller.shutdown()
         self.thread.join()
-        self.controller.shutdown()
+        if not self.controller.motor:
+            self.controller.shutdown()

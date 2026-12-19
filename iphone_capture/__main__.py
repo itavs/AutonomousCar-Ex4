@@ -32,7 +32,7 @@ def car_frame(frame):
     return bytes(12) + b'\x08\x00' + ip[:size]
 
 
-async def write_capture(stream, packets, seconds):
+async def write_capture(stream, packets, seconds, *, propulsion=False):
     # Omit device identifiers and process metadata from pcapng comments.
     from pcapng import blocks, FileWriter
 
@@ -40,6 +40,9 @@ async def write_capture(stream, packets, seconds):
     section.new_member(blocks.InterfaceDescription, link_type=1, snaplen=65549)
     writer = FileWriter(stream, section)
     count = fallback = 0
+    if propulsion:
+        from .propulsion import is_neutral_frame
+    neutral_seen = False
     print(f'READY - open WL Tech FPV Car now. Capturing {CAR} for {seconds} s.', flush=True)
     deadline = time.monotonic() + seconds
     timer = asyncio.timeout(seconds)
@@ -49,7 +52,7 @@ async def write_capture(stream, packets, seconds):
                 if time.monotonic() >= deadline:
                     break
                 frame = car_frame(packet.data)
-                if frame is None:
+                if frame is None or (propulsion and frame[30:34] != ADDRESS):
                     continue
                 stamp = packet.seconds * 1_000_000 + packet.microseconds
                 if not packet.seconds:
@@ -62,6 +65,9 @@ async def write_capture(stream, packets, seconds):
                 count += 1
                 if count == 1:
                     print('First vehicle packet saved.', flush=True)
+                if propulsion and not neutral_seen and is_neutral_frame(frame):
+                    neutral_seen = True
+                    print('NEUTRAL SEEN - forward only. Release at first rotation. Stop if uncertain.', flush=True)
             else:
                 raise RuntimeError('USB capture stream ended early. Check phone and cable.')
     except TimeoutError:
@@ -70,6 +76,8 @@ async def write_capture(stream, packets, seconds):
     if not count:
         raise RuntimeError('No matching IPv4 packets. Check the iPhone Wi-Fi and app.')
     print(f'{count} car packets saved. Host timestamp fallbacks: {fallback}.')
+    if propulsion and fallback:
+        raise RuntimeError('Mixed capture clocks. Keep the partial file for review only.')
     return count
 
 
@@ -100,23 +108,32 @@ async def run(args):
         print(f'Local directory: {folder.relative_to(RUNS.parents[1])}', flush=True)
         async with PcapdService(client) as service:
             with partial.open('xb') as stream:
-                await write_capture(stream, service.watch(), args.seconds)
-        complete = folder / 'car.pcapng'
+                await write_capture(stream, service.watch(), args.seconds, propulsion=args.propulsion)
+        complete = folder / ('propulsion.pcapng' if args.propulsion else 'car.pcapng')
         partial.rename(complete)
         return complete
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--check', action='store_true', help='Check pairing only, no packet capture')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--check', action='store_true', help='Check pairing only, no packet capture')
+    mode.add_argument('--propulsion', action='store_true', help='Passive outgoing-only motor observation')
     parser.add_argument('--seconds', default=45, type=int)
     args = parser.parse_args()
     if not 1 <= args.seconds <= 120:
         parser.error('Choose 1 to 120 seconds.')
     logging.disable(logging.CRITICAL)
     try:
+        if args.propulsion:
+            print('Secure all wheels clear. Observer at cutoff. Wait for NEUTRAL SEEN. '
+                  'Stop controls before the timer ends. Capture cannot stop the vehicle.', flush=True)
         path = asyncio.run(run(args))
         if path:
+            if args.propulsion:
+                from .propulsion import finish
+                finish(path)
+                return
             from .analyze import report
             report(path)
     except KeyboardInterrupt:
