@@ -1,9 +1,14 @@
 # Stage D — Supervised manual control with FPV
 
-**Wheels off the ground only. Physical validation pending.** The owner
+**Wheels off the ground only. Physical validation passed.** The owner
 verified [B.6 steering](STAGE_B.md) and [C.3 forward rotation and stop](STAGE_C.md)
 separately. This Task 9 bench test combines them for the first time.
-It does not authorize ground driving or implement autonomous control.
+The owner confirmed W+A and W+D, including propulsion, steering and
+return to neutral. The available local Stage D log covers W+D only.
+It shows eight active slots at 144 with the C.3 throttle bytes, then
+three 128/128 handoffs starting at 380.74 ms and timeout disarming.
+W+A is owner-reported. Neither test measures ground stopping distance.
+This launcher does not authorize ground driving or implement autonomous control.
 
 ## Rehearse from the project root
 
@@ -100,5 +105,5 @@ With sockets blocked, a hidden Windows Tk run with simulated keys and
 synthetic 1280×720 video produced eight W+A slots at 19.92 Hz. The first
 neutral followed at 380.46 ms. A separate W+D run ended after four slots
 on an injected W release at about 175 ms. Both disarmed. These measurements
-cover local processing and memory handoffs only. Combined physical response,
-ground motion, braking and radio-loss behavior remain unverified.
+cover local processing and memory handoffs only. Ground motion, braking
+and radio-loss behavior remain unverified.

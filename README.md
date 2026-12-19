@@ -155,7 +155,7 @@ an observer at an independent power cutoff.
 ## Stage D manual FPV bench
 
 The owner verified C.3 forward rotation and stopping with the wheels clear.
-Combined physical control is pending. Rehearse W, A/D and W+A or W+D offline
+The owner also verified W+A and W+D with the wheels clear. Rehearse offline
 with a moving test pattern and memory-only commands.
 
 ```powershell

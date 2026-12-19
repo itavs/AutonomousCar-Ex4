@@ -125,7 +125,7 @@ with socket doubles. After unsuccessful earlier trials the owner confirmed
 with return to center. Stage B passed at 25%. In C the owner heard motor
 noise without visible rotation at steps 1 and 2 and with C.2 refresh.
 The owner confirmed forward rotation and a stop in the C.3 stationary test.
-Stage D has passed offline checks. Its physical check and Stage E remain pending.
+Stage D passed with W+A and W+D on the support. Stage E remains pending.
 
 1. **B — Stationary steering only.** Obtain separate approval. Check the
    unit label, revision and any vendor or course guidance. Review stop
