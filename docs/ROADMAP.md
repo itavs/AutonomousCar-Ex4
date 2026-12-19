@@ -35,8 +35,10 @@ third iPhone tap. C.2 produced sound without visible wheel rotation.
 The [C.3 fixed sequence](STAGE_C.md) matched all nine payloads. The owner
 confirmed forward rotation and a stop with the wheels clear. [Stage D manual
 FPV control](STAGE_D.md) passed the supervised wheels-clear check. The owner
-confirmed W+A and W+D with return to neutral. Ground calibration, autonomous
-integration and recorded physical races remain pending.
+confirmed W+A and W+D with return to neutral. [E.1](STAGE_E1.md) passed
+offline with one centered pulse, a Kappa stop condition and timestamped
+video and commands. Ground validation, steering corrections, continuous
+autonomous control and recorded physical races remain pending.
 
 SRS-07 interface work: [acceptance Passed for iPhone 17 / Safari](PHONE_VIEWER.md),
 based on the owner's viewing, refresh, Replay and successful disconnect retest.

@@ -6,8 +6,9 @@ offers mock control and two offline packet previews. The dedicated
 The [Stage C trial](STAGE_C.md) separately gates one centered motor activation,
 including an opt-in fixed iPhone sequence capped at byte 146.
 The [Stage D trial](STAGE_D.md) combines these two axes under a single
-deadline and a live camera interlock. Neither Kappa nor the simulator
-has a path to the adapter.
+deadline and a live camera interlock. Only [E.1](STAGE_E1.md) uses Kappa
+to inhibit propulsion. No vision-generated steering or speed proposal
+or simulator command can reach the vehicle.
 
 ## A. Offline verification
 
@@ -125,7 +126,7 @@ with socket doubles. After unsuccessful earlier trials the owner confirmed
 with return to center. Stage B passed at 25%. In C the owner heard motor
 noise without visible rotation at steps 1 and 2 and with C.2 refresh.
 The owner confirmed forward rotation and a stop in the C.3 stationary test.
-Stage D passed with W+A and W+D on the support. Stage E remains pending.
+Stage D passed with W+A and W+D on the support. E.1 passed offline only.
 
 1. **B — Stationary steering only.** Obtain separate approval. Check the
    unit label, revision and any vendor or course guidance. Review stop
@@ -147,7 +148,10 @@ Stage D passed with W+A and W+D on the support. Stage E remains pending.
    Ground testing requires separate approval and the [measurement plan](VEHICLE_CONTROL.md#calibration-plan).
    Include app steering setting, both directions, timing uncertainty and
    stopping distance before selecting any physical limits.
-4. **E — Autonomous integration.** Requires independent acceptance of B–D,
+4. **E.1 — Single straight pulse.** Use the [ground checklist](STAGE_E1.md).
+   A fresh valid straight is necessary for every active handoff. Forward
+   values come only from the C.3 slot index. Steering is fixed at 128.
+5. **Future autonomous integration.** Requires independent acceptance of B–D,
    separate approval, fresh image and validity gates, emergency override,
    verified link-loss handling and [frame-to-dispatch evidence](RUN_RECORDING.md).
    Manual tests do not count as autonomous races.

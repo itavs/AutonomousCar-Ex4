@@ -47,7 +47,7 @@ class CameraRecording:
         self.writer.write(sample.frame, sample)
         self.expected.append(stamp(sample))
 
-    def finish(self, status, stopped):
+    def finish(self, status, stopped, *, mode='camera_only'):
         if self.pending is None:
             raise ValueError('No camera frames recorded.')
         end = round((stopped-self.origin)*self.time_base.denominator)
@@ -55,7 +55,7 @@ class CameraRecording:
         self.writer.close()
         self.writer = None
         timing = verify(self.partial, self.expected)
-        result = dict(mode='camera_only', clock='PC monotonic read completion relative to first saved frame',
+        result = dict(mode=mode, clock='PC monotonic read completion relative to first saved frame',
                       opencv=cv2.__version__, timing=timing, capture=status,
                       skipped=status['received']-len(self.events), frames=self.events)
         (self.directory/'capture.json').write_text(json.dumps(result, indent=2), encoding='utf-8')

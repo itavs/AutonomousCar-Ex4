@@ -390,6 +390,34 @@ class MotorTransport(ReferenceTransport):
         return payload
 
 
+class StraightTransport(MotorTransport):
+    """E.1 never accepts a turn, a direct motor input or an unguarded sequence."""
+
+    def __init__(self, lane, *, physical=False, clear_area=False, independent_cutoff=False,
+                 clock=time.perf_counter):
+        if clear_area is not physical or not callable(lane):
+            raise ValueError('Ground trials require a clear area and a live lane gate.')
+        super().__init__(MotorConfig.iphone(physical=physical, independent_cutoff=independent_cutoff),
+                         clock=clock)
+        self.lane = lane
+        self.started_session = None
+        self.evidence = {}
+
+    @property
+    def mode(self):
+        return 'STRAIGHT / UDP' if self.physical else 'STRAIGHT / DRY RUN'
+
+    def check_lane(self):
+        session, self.evidence = self.lane()
+        return session
+
+    def _packet(self, demand, expires_at):
+        payload = super()._packet(demand, expires_at)
+        if demand != NEUTRAL and (self.started_session is None or self.check_lane() != self.started_session):
+            raise PermissionError('Missing Start or lost Kappa permission.')
+        return payload
+
+
 class IntegratedTransport(MotorTransport):
     """One shared B.6/C.3 window. Steering-only slots never advance the drive sequence."""
 

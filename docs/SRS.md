@@ -99,5 +99,6 @@ The C.3 sequence matched the iPhone payloads and the owner observed
 forward wheel rotation and a stop on the support. [Stage D](STAGE_D.md)
 combines manual steering and propulsion with FPV in a supervised bench
 trial. The owner verified both turns under power and return to neutral
-with the wheels clear. Ground calibration and autonomous
-race evidence remain open.
+with the wheels clear. [E.1](STAGE_E1.md) is a separate project experiment
+with a single centered pulse and Kappa as a stop condition. Physical
+ground calibration and autonomous race evidence remain open.

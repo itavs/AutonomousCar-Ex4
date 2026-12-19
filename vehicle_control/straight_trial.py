@@ -1,0 +1,188 @@
+"""E.1 single supervised straight pulse. Synthetic camera and memory by default."""
+
+import argparse
+from contextlib import ExitStack
+from pathlib import Path
+import sys
+import time
+import tkinter as tk
+from uuid import uuid4
+
+import cv2
+from PIL import Image, ImageTk
+
+from physical_camera.feed import CameraConfig, CameraFeed
+from physical_camera.observe import draw_estimate
+from .control import ControlLogger, SafetyController, Watchdog
+from .dashboard import AMBER, GREEN, RED
+from .model import VehicleConfig
+from .motor_test import MotorDashboard
+from .steering_test import TRIAL_S
+from .straight_vision import AGE_S, CALIBRATION, StraightVision, SyntheticStraight
+from .transport import MOTOR_INPUT_TTL_S, StraightTransport
+
+
+CONFIG = VehicleConfig(max_throttle=1., expiry_s=MOTOR_INPUT_TTL_S)
+
+
+class StraightDashboard(MotorDashboard):
+    def __init__(self, root, controller, vision, **kwargs):
+        if not controller.straight or controller.transport.lane is not vision:
+            raise ValueError('E.1 preview and permission must share the same camera.')
+        self.vision = vision
+        super().__init__(root, controller, feed=vision.feed, **kwargs)
+
+    def instructions(self, label):
+        self.connection.pack_forget()
+        source = 'LIVE GROUND' if self.link.physical else 'SYNTHETIC / NO UDP'
+        self.panel_title.config(text=f'E.1   /   {source}   /   KAPPA')
+        self.emergency_button = tk.Button(self.root, text='STOP NOW    /    Space    /    Esc exits',
+                                          command=self.emergency, bg='#b51b2d', fg='white',
+                                          font=('Segoe UI', 13, 'bold'), takefocus=False)
+        self.emergency_button.bind('<ButtonPress-1>', lambda event: self.emergency())
+        self.emergency_button.pack(fill='x')
+        label(self.root, 'Steering fixed at 128   /   One C.3 pulse, 400 ms limit   /   No obstacle detection',
+              11, RED, True)
+        self.previous_clear = tk.BooleanVar(master=self.root, value=False)
+        confirm = ('Area clear, level and unobstructed. Observer ready with independent cutoff.'
+                   if self.link.physical else 'Simulate clear test area and independent power cutoff.')
+        tk.Checkbutton(self.root, text=confirm, variable=self.previous_clear,
+                       command=self.confirmation_changed, takefocus=False,
+                       font=('Segoe UI', 11, 'bold')).pack(fill='x')
+        bar = tk.Frame(self.root)
+        bar.pack(fill='x', pady=5)
+        self.arm_button = tk.Button(bar, command=self.arm_once, takefocus=False, state='disabled')
+        self.arm_button.pack(side='left', fill='x', expand=True)
+        self.start_button = tk.Button(bar, text='START ONCE', command=self.start_once,
+                                      takefocus=False, state='disabled', font=('Segoe UI', 12, 'bold'))
+        self.start_button.pack(side='right')
+        self.axes = label(self.root, '', 11, AMBER, True, True)
+
+    def preview(self):
+        latest = self.vision.latest
+        if latest:
+            obs, epoch, _ = latest
+            if obs.sequence != self.sequence and obs.image is not None:
+                pixels = cv2.resize(obs.image, (448, 252))
+                view = cv2.cvtColor(pixels, cv2.COLOR_RGB2BGR)
+                draw_estimate(view, obs, CALIBRATION)
+                rgb = cv2.cvtColor(view, cv2.COLOR_BGR2RGB)
+                self.image = ImageTk.PhotoImage(Image.fromarray(rgb))
+                self.screen.delete('all')
+                self.screen.create_image(224, 126, image=self.image)
+                self.vision.displayed = (epoch, obs.received)
+                self.sequence = obs.sequence
+        session, evidence = self.vision()
+        if evidence['gate'] == 'camera lost or stale' or self.vision.error:
+            self.screen.delete('all')
+            self.screen.create_text(224, 126, text='Preview unavailable', fill=RED, font=('Segoe UI', 14))
+            self.vision.displayed = None
+        self.camera.config(text=f"Kappa: {evidence['gate']}   /   Frame {self.sequence}"
+                           f"   /   {evidence.get('lane_age_ms', 0):.0f} ms",
+                           fg=GREEN if session else RED)
+        return session is not None
+
+    def arm_blocker(self, keys, now):
+        blocker = super().arm_blocker(keys, now)
+        if not blocker and self.vision()[0] is None:
+            return 'Wait for a fresh, confident straight'
+        return blocker
+
+    def show_timer(self, keys, now):
+        super().show_timer(keys, now)
+        decision = self.control.snapshot()[0]
+        if not self.blocker:
+            self.arm_button.config(text='ARM   /   neutral only')
+        ready = (decision.armed and decision.reason == 'motor ready' and not keys
+                 and self.previous_clear.get() and self.control.trial_end - now > self.link.duration_s)
+        self.start_button.config(state='normal' if ready else 'disabled')
+
+    def start_once(self):
+        if not self.previous_clear.get() or not self.focused():
+            self.control.stop('start blocked')
+            return
+        self.control.straight_tick(focused=self.focused(), keys=self.read_keys(), start=True)
+        self.start_button.config(state='disabled')
+
+    def key_event(self, event):
+        self.quiet_since = None
+        if event.keycode == 32:
+            self.emergency()
+        elif self.control.snapshot()[0].armed:
+            self.control.stop('keyboard input')
+
+    def handle_input(self, keys, focused, camera_ok):
+        now = self.control.clock()
+        if not focused or keys or not camera_ok:
+            self.quiet_since = None
+        elif self.quiet_since is None:
+            self.quiet_since = now
+        if 'space' in keys:
+            self.emergency()
+        elif self.control.snapshot()[0].armed:
+            if not self.previous_clear.get():
+                self.control.stop('clearance withdrawn')
+            elif not camera_ok:
+                self.control.stop('lane or video lost')
+            else:
+                self.control.straight_tick(focused=focused and self.focused(), keys=keys)
+        self.show_timer(keys, now)
+        p = self.link.last_packet
+        values = f'Steer {p[9]}    Throttle {p[10]}' if p else 'No packet yet'
+        timing = ''
+        if self.link.neutral_at is not None:
+            ms = (self.link.neutral_at-self.link.pulse_at)*1000
+            timing = f'    Neutral {ms:.1f} ms' + (' LATE' if ms > 400 else '')
+        self.axes.config(text=f'Local   {values}    Active {self.link.active_packets}{timing}')
+
+    def poll_delay_ms(self):
+        return min(5 if self.control.armed else 15, super().poll_delay_ms())
+
+
+class DryStraightDashboard(StraightDashboard):
+    physical_trial = False
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser.add_argument('--physical-ground', action='store_true', help='Live FPV and one real ground pulse')
+    parser.add_argument('--clear-area', action='store_true')
+    parser.add_argument('--independent-cutoff', action='store_true')
+    args = parser.parse_args(argv)
+    if sys.platform != 'win32':
+        parser.error('Windows foreground and keyboard checks required.')
+    physical = args.physical_ground
+    if not (physical == args.clear_area == args.independent_cutoff):
+        parser.error('Ground test requires --physical-ground --clear-area --independent-cutoff.')
+    config = CameraConfig(stale_s=AGE_S)
+    feed = CameraFeed(config) if physical else CameraFeed(config, opener=SyntheticStraight)
+    directory = Path('runs/straight') / uuid4().hex
+    with ExitStack() as stack:
+        root = tk.Tk()
+        stack.callback(root.destroy)
+        vision = StraightVision(feed, directory)
+        link = StraightTransport(vision, physical=physical, clear_area=args.clear_area,
+                                 independent_cutoff=args.independent_cutoff)
+        try:
+            link.open()
+        except ConnectionError as exc:
+            parser.exit(1, f'{exc}\n')
+        stack.callback(link.close)
+        log = ControlLogger(CONFIG, directory, mode=link.mode)
+        stack.callback(log.close)
+        controller = SafetyController(link, CONFIG, logger=log, trial_seconds=TRIAL_S,
+                                      clock=time.perf_counter)
+        print(f'{link.mode}. Private evidence: {directory}. Esc closes and verifies video.', flush=True)
+        stack.enter_context(feed)
+        vision.start(controller.start)
+        stack.callback(vision.finish, physical=physical)
+        stack.enter_context(Watchdog(controller))
+        window = (StraightDashboard if physical else DryStraightDashboard)(root, controller, vision)
+        root.mainloop()
+        if window.error:
+            raise window.error
+    print(f'Video timing verified. Review {directory} and the observer notes.')
+
+
+if __name__ == '__main__':
+    main()

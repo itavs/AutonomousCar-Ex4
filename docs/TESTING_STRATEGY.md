@@ -424,6 +424,15 @@ private log. Test missed slots, camera loss, stale preview, session changes,
 focus loss and short releases offline. Do not interrupt a physical link
 to exercise a failure case. Bench acceptance cannot establish SRS-03.
 
+**Stage E.1 passed offline. Ground validation pending.**
+Run `& .\.venv\Scripts\python.exe -m unittest vehicle_control.test_straight`.
+Follow the [one-shot procedure](STAGE_E1.md) for the synthetic rehearsal
+and supervised ground check. Check neutral-only arming, separate Start,
+straight permission at each active slot, steering 128, timely neutral,
+disarming and video-to-command sequence IDs. Inject perception failures
+offline only. Compare local handoffs with independent observer notes.
+No automatic steering or physical race acceptance is implied.
+
 **Planned for later stages.** The [physical comparison](PHYSICAL_CAMERA.md#physical-comparison)
 covered all three receivers. Repeat recovery and recording on the selected
 TCP default and check long preview delays separately from reception stalls.

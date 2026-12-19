@@ -165,7 +165,20 @@ with a moving test pattern and memory-only commands.
 Add `--camera` for live video with commands still confined to memory.
 Follow the [Stage D checklist](docs/STAGE_D.md) for the separate supervised
 trial. All wheels must be clear and a second person must have an independent
-power cutoff. Ground driving and autonomous output remain disabled.
+power cutoff. The manual launcher is for supported testing only.
+
+## Stage E.1 straight ground trial
+
+Rehearse with a synthetic lane, Kappa and in-memory commands.
+
+```powershell
+& .\.venv\Scripts\python.exe -m vehicle_control.straight_trial
+```
+
+The separate [supervised ground procedure](docs/STAGE_E1.md) requires a
+clear area, independent cutoff, explicit Arm and a separate Start click.
+The trial allows one centered forward pulse with a lane veto. Physical
+verification is pending. No automatic steering or continuous driving.
 
 ## Run the FPV Simulation
 See [simulation setup, smoke test, and measured results](docs/SIMULATION_SETUP.md).
@@ -266,7 +279,7 @@ All 55 checks should pass without a player, private videos or display.
 With camera dependencies installed, also run the 43 offline camera, observation and board checks
 using `& .\.venv\Scripts\python.exe -m unittest physical_camera.test_camera physical_camera.test_latency physical_camera.test_observe physical_camera.test_board evaluation.test_board evaluation.test_continuation evaluation.test_kappa`.
 Run the offline control, protocol, trial and [diagnostic checks](docs/STAGE_B.md#steering-diagnostics) with
-`& .\.venv\Scripts\python.exe -m unittest vehicle_control.test_control vehicle_control.test_protocol vehicle_control.test_stage_b vehicle_control.test_diagnose vehicle_control.test_refresh vehicle_control.test_calibration vehicle_control.test_motor vehicle_control.test_manual_trial`.
+`& .\.venv\Scripts\python.exe -m unittest vehicle_control.test_control vehicle_control.test_protocol vehicle_control.test_stage_b vehicle_control.test_diagnose vehicle_control.test_refresh vehicle_control.test_calibration vehicle_control.test_motor vehicle_control.test_manual_trial vehicle_control.test_straight`.
 See [the testing strategy](docs/TESTING_STRATEGY.md) for setup, change-specific
 routes, all 14 requirements, known failures, passed phone acceptance and pending physical-race checks.
 

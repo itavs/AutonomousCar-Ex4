@@ -14,7 +14,7 @@ from uuid import uuid4
 from .model import NEUTRAL, VehicleCommand, VehicleConfig, number
 from .protocol import APP_PROFILE, DEFAULT_PROFILE, IPHONE_THROTTLE, STEERING_STEP
 from .refresh import GUARD_S, LIMIT_S, PERIOD_S, RefreshWindow
-from .transport import MOTOR_INPUT_TTL_S, IntegratedTransport, MotorTransport
+from .transport import MOTOR_INPUT_TTL_S, IntegratedTransport, MotorTransport, StraightTransport
 
 
 class VehicleTransport(Protocol):
@@ -136,12 +136,15 @@ class SafetyController:
         self.trial_seconds = trial_seconds
         self.motor = isinstance(transport, MotorTransport)
         self.integrated = isinstance(transport, IntegratedTransport)
-        self.video_session = video_session
+        self.straight = isinstance(transport, StraightTransport)
+        self.video_session = transport.check_lane if self.straight else video_session
+        self.video_required = self.integrated or self.straight
         self.armed_video = None
         self.held = NEUTRAL
         self.drive_index = 0
-        if self.integrated and (not callable(video_session) or config.max_steering != transport.steering_limit
-                                or config.expiry_s > MOTOR_INPUT_TTL_S):
+        if self.video_required and (not callable(self.video_session) or config.expiry_s > MOTOR_INPUT_TTL_S):
+            raise ValueError('Camera trials require a video gate and short input expiry.')
+        if self.integrated and config.max_steering != transport.steering_limit:
             raise ValueError('Stage D requires a camera gate, verified steering and short input expiry.')
         self.motor_window = (RefreshWindow(duration_s=transport.duration_s)
                              if self.motor and transport.periodic else None)
@@ -187,6 +190,9 @@ class SafetyController:
                     limits.update(profile='C.3', throttle_bytes=IPHONE_THROTTLE, throttle_span=18)
                 if self.integrated:
                     limits.update(profile='D', steering_bytes=(112, 128, 144), camera_required=True)
+                elif self.straight:
+                    limits.update(profile='E.1', steering_bytes=(128,), camera_required=True,
+                                  detector='kappa', physical=transport.physical)
             if self.refresh:
                 limits.update(profile='B.4', packet_profile=transport.packet_profile,
                               period_s=PERIOD_S, hold_limit_s=LIMIT_S, guard_s=GUARD_S)
@@ -216,10 +222,10 @@ class SafetyController:
         handoff = 'accepted'
         failed = None
         transmitted = False
+        prior = self.transport.accepted
         try:
             if arming:
                 self.transport.arm()
-            prior = self.transport.accepted
             expiry = self.deadline
             if self.refresh and self.refresh.end is not None:
                 expiry = min(expiry, self.refresh.end)
@@ -249,12 +255,18 @@ class SafetyController:
                                transmitted=transmitted is True)
         if self.logger:
             row = asdict(self.latest)
-            if (self.refresh or self.motor) and self.latest.transmitted:
-                # Only the actual payload accepted by sendto, including a successful fallback.
+            rehearsal = self.straight and not self.transport.physical
+            if self.straight and validated != NEUTRAL:
+                row.update(self.transport.evidence)
+            elif self.straight:
+                row['last_lane_check'] = self.transport.evidence
+            if (self.refresh or self.motor) and (self.latest.transmitted or
+                                                 (rehearsal and self.transport.accepted != prior)):
+                # In-memory E.1 handoffs have a distinct clock field and transmitted=False.
                 stamp = self.transport.last_accepted_at
                 interval = None if self.previous_tx is None else (stamp - self.previous_tx) * 1000
-                row.update(packet_hex=self.transport.last_packet.hex(' '), tx_s=stamp - self.start,
-                           interval_ms=interval)
+                row.update(packet_hex=self.transport.last_packet.hex(' '), interval_ms=interval)
+                row['memory_s' if rehearsal else 'tx_s'] = stamp - self.start
                 if self.motor and self.transport.pulse_at is not None:
                     row['since_pulse_ms'] = (stamp - self.transport.pulse_at) * 1000
                     row['active_packets'] = self.transport.active_packets
@@ -304,7 +316,7 @@ class SafetyController:
                 return self._stop('restart required') if self.armed else self.latest
             if not focused or keys or not self.transport.connected or (self.logger and self.logger.error):
                 return self._stop('arm blocked')
-            if self.integrated:
+            if self.video_required:
                 self.armed_video = self.current_video()
                 if self.armed_video is None:
                     return self._stop('camera unavailable')
@@ -327,6 +339,8 @@ class SafetyController:
             return self.stop(emergency=True)
         if not focused:
             return self.stop()
+        if self.straight:
+            return self.stop('keyboard drive disabled')
         if self.integrated:
             if keys - {'w', 'a', 'd'} or {'a', 'd'} <= keys:
                 return self.stop('unexpected or conflicting keys')
@@ -348,7 +362,15 @@ class SafetyController:
             return self.stop('manual input required')
         return self._apply(request, issued)
 
-    def _apply(self, request, issued):
+    def straight_tick(self, *, focused, keys, start=False):
+        """E.1 UI heartbeat. Only a separate Start click may consume the single arm."""
+        if not self.straight:
+            raise RuntimeError('Straight trial transport required.')
+        if not focused or keys:
+            return self.stop('focus lost' if not focused else 'keyboard input', emergency='space' in keys)
+        return self._apply(NEUTRAL, self.clock(), start=start)
+
+    def _apply(self, request, issued, *, start=False):
         with self.lock:
             if self.closed:
                 return self.latest
@@ -363,8 +385,8 @@ class SafetyController:
                 return self._stop('log failed', request)
             if not self.armed:
                 return self._stop('disarmed', request)
-            if self.integrated and self.current_video() != self.armed_video:
-                return self._stop('camera lost or changed')
+            if self.video_required and self.current_video() != self.armed_video:
+                return self._stop('lane or video lost' if self.straight else 'camera lost or changed')
             if self.trial_end is not None and now >= self.trial_end:
                 return self._stop('trial ended')
             if self.pulse_end is not None and now >= self.pulse_end:
@@ -373,6 +395,14 @@ class SafetyController:
                 return self._stop('expired', request)
             if issued < self.last_tick:
                 return self._stop('out of order', request)
+            if self.straight:
+                if start:
+                    if (start is not True or self.transport.started_session is not None
+                            or self.latest.reason != 'motor ready'):
+                        return self._stop('invalid Start')
+                    self.transport.started_session = self.armed_video
+                if self.transport.started_session is not None:
+                    request = VehicleCommand(0, 1.)
             if self.motor:
                 return self._motor_sample(request, issued, now)
             if self.transport.steering_only and request.throttle:
@@ -407,8 +437,9 @@ class SafetyController:
                     or (self.held.steering and self.held.steering != request.steering)):
                 return self._stop('key released or direction changed')
             self.held = request
-            if request == NEUTRAL and self.latest.reason == 'motor ready' and issued - self.last_tick < PERIOD_S:
-                return self.latest
+        if (self.video_required and request == NEUTRAL and self.latest.reason == 'motor ready'
+                and issued - self.last_tick < PERIOD_S):
+            return self.latest
         if request == NEUTRAL:
             if self.pulse_end is not None:
                 return self._stop('motor released')
@@ -463,8 +494,8 @@ class SafetyController:
                 self._stop('trial ended')
             elif self.armed and self.pulse_end is not None and self.clock() >= self.pulse_end:
                 self._stop('motor timeout')
-            elif self.armed and self.integrated and self.current_video() != self.armed_video:
-                self._stop('camera lost or changed')
+            elif self.armed and self.video_required and self.current_video() != self.armed_video:
+                self._stop('lane or video lost' if self.straight else 'camera lost or changed')
             elif self.armed and self.clock() >= self.deadline:
                 self._stop('watchdog expired')
             elif self.armed and self.refresh and self.refresh.expire(self.clock()):
