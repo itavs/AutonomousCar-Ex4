@@ -16,6 +16,10 @@ metadata. Work proceeds one task at a time, with user review between tasks.
 10. Perform a well-recorded classroom demo. **Status: Pending.**
 11. Conclude the assignment with a short description of the framework results. **Status: Pending.**
 
+The [E.4 stationary calibration and shadow controller](STAGE_E4.md) passed
+offline pose checks and full E.3 replay. Three-pose physical calibration
+and closed-loop steering remain pending.
+
 Task 9 also includes an [offline continuation and steering experiment](CONTINUATION.md).
 The [Kappa profile](KAPPA.md) was checked offline against one manually moved
 physical recording. The owner subsequently confirmed live Kappa observation

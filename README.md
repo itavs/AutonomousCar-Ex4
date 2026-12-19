@@ -167,6 +167,13 @@ Follow the [Stage D checklist](docs/STAGE_D.md) for the separate supervised
 trial. All wheels must be clear and a second person must have an independent
 power cutoff. The manual launcher is for supported testing only.
 
+## Stationary camera calibration
+
+With the vehicle stationary and driving programs closed, run
+`& .\.venv\Scripts\python.exe -m physical_camera.calibrate`.
+Follow the [E.4 three-pose check](docs/STAGE_E4.md) to verify the
+direction of proposed corrections. The viewer sends no driving commands.
+
 ## Stage E.1 straight ground trial
 
 Rehearse with a synthetic lane, Kappa and in-memory commands.

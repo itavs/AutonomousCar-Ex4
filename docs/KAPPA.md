@@ -5,6 +5,8 @@ camera recording. The owner subsequently reported successful live
 observation on a handmade track. Live accuracy, physical steering response
 and autonomous lap performance have not been measured.
 The camera receiver, simulator and existing detector defaults are unchanged.
+For the three stationary poses and the comparison with outer boundaries,
+see [E.4 calibration and shadow steering](STAGE_E4.md).
 
 ## Check a stationary car
 
