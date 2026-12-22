@@ -77,11 +77,11 @@ def encode_sequence(demand: VehicleCommand, index: int, *, slow=False) -> bytes:
                         _CENTER ^ drive ^ _CENTER, 153)
 
 
-def encode_combined(demand: VehicleCommand, drive_index: int) -> bytes:
-    """Stage D only. Overlay the B.6 turn on a neutral or C.3 drive sample."""
+def encode_combined(demand: VehicleCommand, drive_index: int, *, slow=False) -> bytes:
+    """Overlay a B.6 turn on the selected bounded sequence."""
     if type(demand) is not VehicleCommand or demand.steering not in (-.25, 0, .25):
         raise ValueError('Unsupported manual turn.')
-    payload = bytearray(encode_sequence(VehicleCommand(0, demand.throttle), drive_index))
+    payload = bytearray(encode_sequence(VehicleCommand(0, demand.throttle), drive_index, slow=slow))
     payload[9] = _CENTER + round(64 * demand.steering)
     payload[14] = payload[9] ^ payload[10] ^ payload[11]
     return bytes(payload)

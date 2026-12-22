@@ -13,7 +13,7 @@ from .dashboard import AMBER, GREEN, RED
 from .model import VehicleConfig
 from .motor_test import MotorDashboard
 from .steering_test import TRIAL_S
-from .transport import (MOTOR_INPUT_TTL_S, SlowStraightTransport, StraightTransport,
+from .transport import (MOTOR_INPUT_TTL_S, KeepingTransport, SlowStraightTransport, StraightTransport,
                         TimedStraightTransport)
 
 
@@ -50,7 +50,8 @@ class StraightDashboard(MotorDashboard):
         self.emergency_button.pack(fill='x')
         limit = ('6 s limit: C.3 launch then 138' if self.link.limit_s == 6
                  else 'One C.3 pulse, 400 ms limit')
-        label(self.root, f'Steering fixed at 128   /   {limit}   /   No obstacle detection', 11, RED, True)
+        steering = 'AUTO STEER +/-25%' if self.control.keeping else 'Steering fixed at 128'
+        label(self.root, f'{steering}   /   {limit}   /   No obstacle detection', 11, RED, True)
         self.previous_clear = tk.BooleanVar(master=self.root, value=False)
         confirm = ('Area clear, level and unobstructed. Observer ready with independent cutoff.'
                    if self.link.physical else 'Simulate clear test area and independent power cutoff.')
@@ -89,10 +90,17 @@ class StraightDashboard(MotorDashboard):
         latest = self.vision.latest
         if latest:
             obs, epoch, _ = latest
-            if obs.sequence != self.sequence and obs.image is not None:
+            # Defer Tk image copies near a refresh deadline, never defer the lane gate.
+            due = (self.control.keeping and self.control.pulse_end is not None
+                   and self.control.motor_window.next_at - self.control.clock() < .012)
+            if not due and obs.sequence != self.sequence and obs.image is not None:
                 pixels = cv2.resize(obs.image, (448, 252))
                 view = cv2.cvtColor(pixels, cv2.COLOR_RGB2BGR)
-                draw_estimate(view, obs, CALIBRATION)
+                if self.control.keeping:
+                    from physical_camera.calibrate import draw_geometry
+                    draw_geometry(view, obs.analysis, self.vision.reference, obs.road)
+                else:
+                    draw_estimate(view, obs, CALIBRATION)
                 rgb = cv2.cvtColor(view, cv2.COLOR_BGR2RGB)
                 self.image = ImageTk.PhotoImage(Image.fromarray(rgb))
                 self.screen.delete('all')
@@ -100,6 +108,10 @@ class StraightDashboard(MotorDashboard):
                 self.vision.displayed = (epoch, obs.received)
                 self.sequence = obs.sequence
         session, evidence = self.vision()
+        if (self.control.keeping and session and self.link.pulse_at is None
+                and not self.vision.aligned(evidence)):
+            session = None
+            evidence['gate'] = 'align before Start'
         if evidence['gate'] == 'camera lost or stale' or self.vision.error:
             self.screen.delete('all')
             self.screen.create_text(224, 126, text='Preview unavailable', fill=RED, font=('Segoe UI', 14))
@@ -111,8 +123,12 @@ class StraightDashboard(MotorDashboard):
 
     def arm_blocker(self, keys, now):
         blocker = super().arm_blocker(keys, now)
-        if not blocker and self.vision is not None and self.vision()[0] is None:
-            return 'Wait for a fresh, confident straight'
+        if not blocker and self.vision is not None:
+            session, evidence = self.vision()
+            if session is None:
+                return 'Wait for a fresh, confident straight'
+            if self.control.keeping and not self.vision.aligned(evidence):
+                return 'Center the vehicle and align it with both borders'
         return blocker
 
     def show_timer(self, keys, now):
@@ -181,6 +197,7 @@ class DryStraightDashboard(StraightDashboard):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     profiles = parser.add_mutually_exclusive_group()
+    profiles.add_argument('--keep-6s', type=Path, metavar='AXIS', help='E.5 calibrated lane keeping')
     profiles.add_argument('--slow-6s', action='store_true',
                           help='E.2: up to six seconds with Kappa and motion checks')
     profiles.add_argument('--timer-only-6s', action='store_true',
@@ -200,6 +217,16 @@ def main(argv=None):
     options = dict(physical=physical, clear_area=args.clear_area,
                    independent_cutoff=args.independent_cutoff)
     monitor = None
+    controller_config = CONFIG
+    if args.keep_6s:
+        import cv2
+        cv2.setNumThreads(1)
+        from .keeping import LaneVision, validated_axis
+        try:
+            reference = validated_axis(args.keep_6s)
+        except (OSError, TypeError, ValueError, AttributeError, KeyError) as exc:
+            parser.error(f'Invalid E.4 calibration: {exc}')
+        controller_config = VehicleConfig(max_throttle=1., max_steering=.25, expiry_s=MOTOR_INPUT_TTL_S)
     if args.timer_only_6s or args.camera_6s:
         vision = None
         link = TimedStraightTransport(**options)
@@ -209,9 +236,12 @@ def main(argv=None):
                                       SyntheticStraight, TimedCamera)
 
         config = CameraConfig(stale_s=AGE_S)
-        source = SyntheticRoll if args.slow_6s or args.camera_6s else SyntheticStraight
+        source = SyntheticRoll if args.slow_6s or args.camera_6s or args.keep_6s else SyntheticStraight
         feed = CameraFeed(config) if physical else CameraFeed(config, opener=source)
-        if args.camera_6s:
+        if args.keep_6s:
+            vision = LaneVision(feed, directory, reference)
+            link = KeepingTransport(vision, **options)
+        elif args.camera_6s:
             monitor = TimedCamera(feed, directory)
         else:
             vision = (SlowVision if args.slow_6s else StraightVision)(feed, directory)
@@ -225,9 +255,9 @@ def main(argv=None):
         except ConnectionError as exc:
             parser.exit(1, f'{exc}\n')
         stack.callback(link.close)
-        log = ControlLogger(CONFIG, directory, mode=link.mode)
+        log = ControlLogger(controller_config, directory, mode=link.mode)
         stack.callback(log.close)
-        controller = SafetyController(link, CONFIG, logger=log, trial_seconds=TRIAL_S,
+        controller = SafetyController(link, controller_config, logger=log, trial_seconds=TRIAL_S,
                                       clock=time.perf_counter)
         camera = vision if vision is not None else monitor
         if camera is not None:

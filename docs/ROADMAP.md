@@ -17,8 +17,9 @@ metadata. Work proceeds one task at a time, with user review between tasks.
 11. Conclude the assignment with a short description of the framework results. **Status: Pending.**
 
 The [E.4 stationary calibration and shadow controller](STAGE_E4.md) passed
-offline pose checks and full E.3 replay. Three-pose physical calibration
-and closed-loop steering remain pending.
+offline pose checks and full E.3 replay. The owner completed the stationary
+three-pose calibration. [E.5 straight lane keeping](STAGE_E5.md) passed
+offline feedback and abort checks. Physical response remains unverified.
 
 Task 9 also includes an [offline continuation and steering experiment](CONTINUATION.md).
 The [Kappa profile](KAPPA.md) was checked offline against one manually moved
@@ -48,7 +49,7 @@ offline timer trials both without video and with a passive FPV preview,
 recording and simulated reconnection. The owner confirmed straight travel
 in the physical E.3 run. The [E.4 offline steering review](STAGE_E1.md#e4-offline-steering-review)
 found disagreement between the center marks and the edge midpoint.
-Camera alignment checks, speed calibration, physical steering corrections
+Speed calibration, physical validation of steering corrections
 and recorded races remain pending.
 
 SRS-07 interface work: [acceptance Passed for iPhone 17 / Safari](PHONE_VIEWER.md),

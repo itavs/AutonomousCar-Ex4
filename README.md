@@ -221,6 +221,12 @@ cannot correct drift.
 to compare the logged steering and throttle with Kappa proposals, the
 camera axis and the midpoint between the detected road edges. No car is needed.
 
+## Stage E.5 straight lane keeping
+
+Start with the [offline replay and dry run](docs/STAGE_E5.md). E.5 uses
+the validated stationary axis, Kappa border pairs and bounded steering
+pulses. The supervised physical check remains pending.
+
 ## Run the FPV Simulation
 See [simulation setup, smoke test, and measured results](docs/SIMULATION_SETUP.md).
 

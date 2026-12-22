@@ -158,6 +158,11 @@ class StraightVision:
                     wheel_proposal=float(a.wheel) if a else None, processing_ms=obs.processing_ms,
                     samples=[[float(x), float(y)] for x, y in a.samples] if a else [],
                     confident=bool(a and a.confidence[-1]), conflict=bool(a and a.conflict))
+                if hasattr(obs, 'proposal'):
+                    self.record.events[-1].update(
+                        shadow=vars(obs.proposal) if obs.proposal else None,
+                        boundaries=[[float(l), float(r), y] for l,r,y,ml,mr in a.boundaries
+                                    if not ml and not mr] if a else [])
                 if len(self.record.events) >= 2:
                     self.saved = (epoch, obs.received)
         except Exception as exc:

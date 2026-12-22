@@ -2,8 +2,9 @@
 
 Task 9 remains in progress. The viewer reads camera frames and displays a
 steering estimate. It has no arming, actuator or command transmission path.
-The ground launcher, steering limits, propulsion sequence and safety checks
-are unchanged. Physical calibration and closed-loop steering remain pending.
+The owner completed the three stationary poses. The saved reference passed
+the [E.5 validation checks](STAGE_E5.md). Physical closed-loop steering
+remains pending.
 
 ## Calibrate on a straight
 

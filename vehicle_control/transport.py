@@ -469,6 +469,61 @@ class SlowStraightTransport(StraightTransport):
         return session
 
 
+class KeepingTransport(SlowStraightTransport):
+    """E.5 combines a single E.3 window with approved, frame-bound corrections."""
+    profile = 'E.5'
+    steering_limit = .25
+
+    def __init__(self, lane, **kwargs):
+        from .keeping import LaneVision, Pulses
+        if not isinstance(lane, LaneVision):
+            raise ValueError('Calibrated lane input required.')
+        super().__init__(lane, **kwargs)
+        self.pulses = Pulses()
+        self.authorized = None
+        self.history = []
+
+    def check_lane(self):
+        session = super().check_lane()
+        if session and self.pulse_at is None and not self.lane.aligned(self.evidence):
+            self.evidence['gate'] = 'align vehicle before Start'
+            return None
+        return session
+
+    def correction(self):
+        turn = self.pulses.sample(self.evidence)
+        self.authorized = (self.active_packets, turn, self.evidence)
+        return turn
+
+    def _packet(self, demand, expires_at):
+        if type(demand) is not VehicleCommand or demand.steering not in (-.25, 0., .25):
+            raise ValueError('Unexpected E.5 steering.')
+        drive = 128
+        if demand != NEUTRAL:
+            auth, self.authorized = self.authorized, None
+            if not auth or auth[:2] != (self.active_packets, demand.steering):
+                raise PermissionError('Missing steering decision.')
+            if self.started_session is None or self.check_lane() != self.started_session:
+                raise PermissionError('Lost lane permission.')
+            if demand.steering and self.evidence['correction_pct']*demand.steering <= .5:
+                raise PermissionError('Steering no longer supported.')
+            self.evidence = auth[2]
+            self._check_window(expires_at)
+            drive = self._drive_byte(demand, self.active_packets)
+            if demand.steering and (
+                    all(self.history[-3:]) and len(self.history) >= 3
+                    or any(x*demand.steering < 0 for x in self.history[-7:])):
+                raise PermissionError('Pulse or reversal limit.')
+            self.history.append(demand.steering)
+        payload = encode_combined(demand, self.active_packets, slow=True)
+        turn = {-.25:112, 0.:128, .25:144}[demand.steering]
+        expected = bytes.fromhex('ca47d5000800000066') + bytes(
+            (turn, drive, 128, 0, 0, turn ^ drive ^ 128, 153))
+        if type(payload) is not bytes or payload != expected:
+            raise ValueError('Unexpected E.5 datagram.')
+        return payload
+
+
 class IntegratedTransport(MotorTransport):
     """One shared B.6/C.3 window. Steering-only slots never advance the drive sequence."""
 

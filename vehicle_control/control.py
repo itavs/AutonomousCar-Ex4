@@ -14,7 +14,7 @@ from uuid import uuid4
 from .model import NEUTRAL, VehicleCommand, VehicleConfig, number
 from .protocol import APP_PROFILE, DEFAULT_PROFILE, STEERING_STEP
 from .refresh import GUARD_S, LIMIT_S, PERIOD_S, RefreshWindow
-from .transport import (MOTOR_INPUT_TTL_S, IntegratedTransport, MotorTransport,
+from .transport import (MOTOR_INPUT_TTL_S, IntegratedTransport, KeepingTransport, MotorTransport,
                         StraightTransport, TimedStraightTransport)
 
 
@@ -137,6 +137,9 @@ class SafetyController:
         self.trial_seconds = trial_seconds
         self.motor = isinstance(transport, MotorTransport)
         self.integrated = isinstance(transport, IntegratedTransport)
+        self.keeping = isinstance(transport, KeepingTransport)
+        if self.keeping and config.max_steering != .25:
+            raise ValueError('E.5 requires the verified steering limit.')
         self.lane_required = isinstance(transport, StraightTransport)
         self.straight = self.lane_required or isinstance(transport, TimedStraightTransport)
         self.video_session = transport.check_lane if self.lane_required else video_session
@@ -198,6 +201,8 @@ class SafetyController:
                     limits.update(profile=transport.profile, steering_bytes=(128,),
                                   camera_required=self.lane_required, physical=transport.physical,
                                   detector='kappa' if self.lane_required else None)
+                    if self.keeping:
+                        limits.update(steering_bytes=(112, 128, 144), reference=asdict(transport.lane.reference))
             if self.refresh:
                 limits.update(profile='B.4', packet_profile=transport.packet_profile,
                               period_s=PERIOD_S, hold_limit_s=LIMIT_S, guard_s=GUARD_S)
@@ -210,7 +215,7 @@ class SafetyController:
 
     @property
     def steering_limit(self):
-        if self.integrated:
+        if self.integrated or self.keeping:
             return self.transport.steering_limit
         if self.motor:
             return 0.
@@ -482,11 +487,19 @@ class SafetyController:
             if request.throttle:
                 drive = self.transport.sequence[self.drive_index]
                 self.drive_index += 1
+            if self.keeping:
+                try:
+                    request = VehicleCommand(self.transport.correction(), request.throttle)
+                except ValueError as exc:
+                    return self._stop(str(exc))
             validated = VehicleCommand(request.steering, (drive - 128) / 18)
             self.sequence_index += 1
         return self._publish('motor pulse' if first else 'motor refresh', request, validated)
 
     def _video_stop_reason(self):
+        if self.keeping:
+            gate = self.transport.evidence.get('gate')
+            return 'lane continuity lost' if gate == 'straight' else gate or 'E.5 lane lost'
         if not self.lane_required:
             return 'camera lost or changed'
         if self.transport.evidence.get('gate') == 'no forward motion detected':
