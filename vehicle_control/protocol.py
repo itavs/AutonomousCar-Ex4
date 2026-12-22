@@ -14,6 +14,8 @@ STEERING_LEVELS = {'6.25': STEERING_STEP, '12.5': 8 / 64, '25': 16 / 64}
 CALIBRATION_LEVELS = {'25': .25, '37.5': .375, '50': .5, '60': .6}
 MOTOR_STEPS = range(1, 11)
 IPHONE_THROTTLE = (131, 131, 131, 138, 143, 146, 146, 146, 128)
+# One launch only, then a lower fixed request for the remainder of 120 slots.
+SLOW_THROTTLE = IPHONE_THROTTLE[:-1] + (138,) * 112 + (128,)
 DEFAULT_PROFILE = 'naomital'
 APP_PROFILE = 'official-app'
 PACKET_PROFILES = (DEFAULT_PROFILE, APP_PROFILE)
@@ -61,13 +63,14 @@ def encode_motor(demand: VehicleCommand, step: int) -> bytes:
                         _CENTER ^ drive ^ _CENTER, 153)
 
 
-def encode_sequence(demand: VehicleCommand, index: int) -> bytes:
-    """C.3 permits early neutral or exactly the next centered forward sample."""
+def encode_sequence(demand: VehicleCommand, index: int, *, slow=False) -> bytes:
+    """Permit early neutral or exactly the next centered sample of a fixed profile."""
+    sequence = SLOW_THROTTLE if slow is True else IPHONE_THROTTLE
     if (type(demand) is not VehicleCommand or demand.steering or type(index) is not int
-            or not 0 <= index < len(IPHONE_THROTTLE)):
+            or not 0 <= index < len(sequence)):
         raise ValueError('Invalid sequence request.')
     drive = _CENTER + round(18 * demand.throttle)
-    if demand.throttle and (drive != IPHONE_THROTTLE[index] or not 128 < drive <= 146
+    if demand.throttle and (drive != sequence[index] or not 128 < drive <= 146
                             or demand.throttle != (drive - _CENTER) / 18):
         raise ValueError('Throttle does not match the verified sequence.')
     return _LAYOUT.pack(_SIGNATURE, profile_byte(APP_PROFILE), 102, _CENTER, drive, _CENTER,

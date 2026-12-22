@@ -1,4 +1,4 @@
-"""E.1 single supervised straight pulse. Synthetic camera and memory by default."""
+"""Supervised straight trials. Offline by default. E.3 offers a passive camera."""
 
 import argparse
 from contextlib import ExitStack
@@ -8,41 +8,49 @@ import time
 import tkinter as tk
 from uuid import uuid4
 
-import cv2
-from PIL import Image, ImageTk
-
-from physical_camera.feed import CameraConfig, CameraFeed
-from physical_camera.observe import draw_estimate
 from .control import ControlLogger, SafetyController, Watchdog
 from .dashboard import AMBER, GREEN, RED
 from .model import VehicleConfig
 from .motor_test import MotorDashboard
 from .steering_test import TRIAL_S
-from .straight_vision import AGE_S, CALIBRATION, StraightVision, SyntheticStraight
-from .transport import MOTOR_INPUT_TTL_S, StraightTransport
+from .transport import (MOTOR_INPUT_TTL_S, SlowStraightTransport, StraightTransport,
+                        TimedStraightTransport)
 
 
 CONFIG = VehicleConfig(max_throttle=1., expiry_s=MOTOR_INPUT_TTL_S)
 
 
 class StraightDashboard(MotorDashboard):
-    def __init__(self, root, controller, vision, **kwargs):
-        if not controller.straight or controller.transport.lane is not vision:
-            raise ValueError('E.1 preview and permission must share the same camera.')
+    def __init__(self, root, controller, vision, *, monitor=None, **kwargs):
+        if not controller.straight or controller.lane_required != (vision is not None):
+            raise ValueError('Mismatched straight trial and camera mode.')
+        if controller.lane_required and controller.transport.lane is not vision:
+            raise ValueError('Preview and permission must share the same camera.')
+        if monitor is not None and vision is not None:
+            raise ValueError('Passive video is only available with timer control.')
         self.vision = vision
-        super().__init__(root, controller, feed=vision.feed, **kwargs)
+        self.monitor = monitor
+        camera = vision if vision is not None else monitor
+        super().__init__(root, controller, feed=camera.feed if camera is not None else None, **kwargs)
 
     def instructions(self, label):
         self.connection.pack_forget()
         source = 'LIVE GROUND' if self.link.physical else 'SYNTHETIC / NO UDP'
-        self.panel_title.config(text=f'E.1   /   {source}   /   KAPPA')
+        if self.vision is None:
+            source = 'GROUND' if self.link.physical else 'NO UDP'
+            self.panel_title.config(text=f'E.3   /   {source}   /   TIMER ONLY', fg=AMBER)
+            video = 'Camera off' if self.monitor is None else 'FPV only, video loss will not stop motion'
+            label(self.root, f'{video}   /   No lane checks or steering corrections', 11, AMBER, True)
+        else:
+            self.panel_title.config(text=f'{self.link.profile}   /   {source}   /   KAPPA')
         self.emergency_button = tk.Button(self.root, text='STOP NOW    /    Space    /    Esc exits',
                                           command=self.emergency, bg='#b51b2d', fg='white',
                                           font=('Segoe UI', 13, 'bold'), takefocus=False)
         self.emergency_button.bind('<ButtonPress-1>', lambda event: self.emergency())
         self.emergency_button.pack(fill='x')
-        label(self.root, 'Steering fixed at 128   /   One C.3 pulse, 400 ms limit   /   No obstacle detection',
-              11, RED, True)
+        limit = ('6 s limit: C.3 launch then 138' if self.link.limit_s == 6
+                 else 'One C.3 pulse, 400 ms limit')
+        label(self.root, f'Steering fixed at 128   /   {limit}   /   No obstacle detection', 11, RED, True)
         self.previous_clear = tk.BooleanVar(master=self.root, value=False)
         confirm = ('Area clear, level and unobstructed. Observer ready with independent cutoff.'
                    if self.link.physical else 'Simulate clear test area and independent power cutoff.')
@@ -58,7 +66,26 @@ class StraightDashboard(MotorDashboard):
         self.start_button.pack(side='right')
         self.axes = label(self.root, '', 11, AMBER, True, True)
 
+    def preview_image(self, pixels):
+        import cv2
+        return super().preview_image(cv2.resize(pixels, (448, 252)))
+
     def preview(self):
+        if self.monitor is not None:
+            if self.feed.failure is not None:
+                self.screen.delete('all')
+                self.camera.config(text='Camera failed. Timer independent.', fg=RED)
+                return False
+            available = super().preview()
+            if self.monitor.error:
+                self.camera.config(text=self.monitor.error, fg=RED)
+            return available
+
+        import cv2
+        from PIL import Image, ImageTk
+        from physical_camera.observe import draw_estimate
+        from .straight_vision import CALIBRATION
+
         latest = self.vision.latest
         if latest:
             obs, epoch, _ = latest
@@ -84,7 +111,7 @@ class StraightDashboard(MotorDashboard):
 
     def arm_blocker(self, keys, now):
         blocker = super().arm_blocker(keys, now)
-        if not blocker and self.vision()[0] is None:
+        if not blocker and self.vision is not None and self.vision()[0] is None:
             return 'Wait for a fresh, confident straight'
         return blocker
 
@@ -93,6 +120,9 @@ class StraightDashboard(MotorDashboard):
         decision = self.control.snapshot()[0]
         if not self.blocker:
             self.arm_button.config(text='ARM   /   neutral only')
+        elif self.vision is None and decision.armed and self.control.pulse_end is not None:
+            left = max(0, self.control.pulse_end - now)
+            self.arm_button.config(text=f'TIMER ONLY   /   {left:.2f} s to neutral')
         ready = (decision.armed and decision.reason == 'motor ready' and not keys
                  and self.previous_clear.get() and self.control.trial_end - now > self.link.duration_s)
         self.start_button.config(state='normal' if ready else 'disabled')
@@ -113,7 +143,8 @@ class StraightDashboard(MotorDashboard):
 
     def handle_input(self, keys, focused, camera_ok):
         now = self.control.clock()
-        if not focused or keys or not camera_ok:
+        blocked = self.control.lane_required and not camera_ok
+        if not focused or keys or blocked:
             self.quiet_since = None
         elif self.quiet_since is None:
             self.quiet_since = now
@@ -122,7 +153,7 @@ class StraightDashboard(MotorDashboard):
         elif self.control.snapshot()[0].armed:
             if not self.previous_clear.get():
                 self.control.stop('clearance withdrawn')
-            elif not camera_ok:
+            elif blocked:
                 self.control.stop('lane or video lost')
             else:
                 self.control.straight_tick(focused=focused and self.focused(), keys=keys)
@@ -132,7 +163,11 @@ class StraightDashboard(MotorDashboard):
         timing = ''
         if self.link.neutral_at is not None:
             ms = (self.link.neutral_at-self.link.pulse_at)*1000
-            timing = f'    Neutral {ms:.1f} ms' + (' LATE' if ms > 400 else '')
+            timing = f'    Neutral {ms:.1f} ms' + (' LATE' if ms > self.link.limit_s * 1000 else '')
+        else:
+            end = self.control.pulse_end
+            if end is not None and self.control.armed:
+                timing = f'    {max(0, end - now):.2f} s left'
         self.axes.config(text=f'Local   {values}    Active {self.link.active_packets}{timing}')
 
     def poll_delay_ms(self):
@@ -145,7 +180,14 @@ class DryStraightDashboard(StraightDashboard):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    parser.add_argument('--physical-ground', action='store_true', help='Live FPV and one real ground pulse')
+    profiles = parser.add_mutually_exclusive_group()
+    profiles.add_argument('--slow-6s', action='store_true',
+                          help='E.2: up to six seconds with Kappa and motion checks')
+    profiles.add_argument('--timer-only-6s', action='store_true',
+                          help='E.3: one six-second window without video, lane or motion checks')
+    profiles.add_argument('--camera-6s', action='store_true',
+                          help='E.3: six-second timer with FPV and recording, no lane or motion checks')
+    parser.add_argument('--physical-ground', action='store_true', help='Enable one real ground trial')
     parser.add_argument('--clear-area', action='store_true')
     parser.add_argument('--independent-cutoff', action='store_true')
     args = parser.parse_args(argv)
@@ -154,15 +196,30 @@ def main(argv=None):
     physical = args.physical_ground
     if not (physical == args.clear_area == args.independent_cutoff):
         parser.error('Ground test requires --physical-ground --clear-area --independent-cutoff.')
-    config = CameraConfig(stale_s=AGE_S)
-    feed = CameraFeed(config) if physical else CameraFeed(config, opener=SyntheticStraight)
     directory = Path('runs/straight') / uuid4().hex
+    options = dict(physical=physical, clear_area=args.clear_area,
+                   independent_cutoff=args.independent_cutoff)
+    monitor = None
+    if args.timer_only_6s or args.camera_6s:
+        vision = None
+        link = TimedStraightTransport(**options)
+    if not args.timer_only_6s:
+        from physical_camera.feed import CameraConfig, CameraFeed
+        from .straight_vision import (AGE_S, SlowVision, StraightVision, SyntheticRoll,
+                                      SyntheticStraight, TimedCamera)
+
+        config = CameraConfig(stale_s=AGE_S)
+        source = SyntheticRoll if args.slow_6s or args.camera_6s else SyntheticStraight
+        feed = CameraFeed(config) if physical else CameraFeed(config, opener=source)
+        if args.camera_6s:
+            monitor = TimedCamera(feed, directory)
+        else:
+            vision = (SlowVision if args.slow_6s else StraightVision)(feed, directory)
+            transport = SlowStraightTransport if args.slow_6s else StraightTransport
+            link = transport(vision, **options)
     with ExitStack() as stack:
         root = tk.Tk()
         stack.callback(root.destroy)
-        vision = StraightVision(feed, directory)
-        link = StraightTransport(vision, physical=physical, clear_area=args.clear_area,
-                                 independent_cutoff=args.independent_cutoff)
         try:
             link.open()
         except ConnectionError as exc:
@@ -172,16 +229,22 @@ def main(argv=None):
         stack.callback(log.close)
         controller = SafetyController(link, CONFIG, logger=log, trial_seconds=TRIAL_S,
                                       clock=time.perf_counter)
-        print(f'{link.mode}. Private evidence: {directory}. Esc closes and verifies video.', flush=True)
-        stack.enter_context(feed)
-        vision.start(controller.start)
-        stack.callback(vision.finish, physical=physical)
+        camera = vision if vision is not None else monitor
+        if camera is not None:
+            print(f'{link.mode}. Private evidence: {directory}. Esc closes and verifies video.', flush=True)
+            stack.enter_context(camera.feed)
+            camera.start(controller.start)
+            stack.callback(camera.finish, physical=physical)
+        else:
+            print(f'{link.mode}. E.3 timer only. Camera off. Private log: {log.path}', flush=True)
         stack.enter_context(Watchdog(controller))
-        window = (StraightDashboard if physical else DryStraightDashboard)(root, controller, vision)
+        window = (StraightDashboard if physical else DryStraightDashboard)(
+            root, controller, vision, monitor=monitor)
         root.mainloop()
         if window.error:
             raise window.error
-    print(f'Video timing verified. Review {directory} and the observer notes.')
+    if vision is not None:
+        print(f'Video timing verified. Review {directory} and the observer notes.')
 
 
 if __name__ == '__main__':

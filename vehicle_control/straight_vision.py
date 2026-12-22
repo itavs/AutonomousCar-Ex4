@@ -1,4 +1,4 @@
-"""E.1 Kappa permission and private evidence. No command generation here."""
+"""Straight trial camera recording and optional Kappa permission."""
 
 from queue import Queue, Full, Empty
 from threading import Event, Thread
@@ -16,6 +16,52 @@ CALIBRATION = Calibration(detector='kappa', max_age=AGE_S)
 MIN_FRAMES = 3
 
 
+class TimedCamera:
+    """Passive E.3 recorder. Reads the latest RGB packet independently of Tk."""
+
+    def __init__(self, feed, directory):
+        self.feed = feed
+        self.record = CameraRecording(directory)
+        self.stop = Event()
+        self.worker = Thread(target=self._write, name='timed-recorder', daemon=True)
+        self.error = None
+
+    def start(self, origin):
+        self.origin = origin
+        self.worker.start()
+
+    def _write(self):
+        previous = 0
+        try:
+            while not self.stop.is_set():
+                packet = self.feed.next(previous, timeout=.05)
+                if packet is None:
+                    continue
+                previous = packet['sequence']
+                self.record.add(packet)
+                self.record.events[-1]['received_s'] = packet['received'] - self.origin
+        except Exception as exc:
+            self.error = f'Camera recording failed ({type(exc).__name__})'
+
+    def finish(self, *, physical):
+        self.stop.set()
+        self.worker.join()
+        try:
+            if self.error:
+                raise RuntimeError(self.error)
+            if not self.record.events:
+                print('No camera frames received. Command log only.')
+                return
+            stopped, status, _ = self.feed.snapshot()
+            path = self.record.finish(status, stopped,
+                                      mode='timed_ground' if physical else 'timed_rehearsal')
+            print(f'Video timing verified: {path}')
+            return path
+        except Exception:
+            self.record.abort()
+            raise
+
+
 def lane_reason(obs):
     a = obs.analysis
     if obs.state != 'VALID':
@@ -29,6 +75,8 @@ def lane_reason(obs):
 
 class StraightVision:
     """Keep perception independent of Tk and compression. Latch gaps across UI polls."""
+
+    reason = staticmethod(lane_reason)
 
     def __init__(self, feed, directory, *, clock=time.perf_counter):
         self.feed = feed
@@ -48,7 +96,7 @@ class StraightVision:
         if prior and (prior.attempt != obs.attempt or prior.sequence + 1 != obs.sequence
                       or not 0 < obs.received - prior.received <= AGE_S):
             epoch, count = epoch + 1, 0
-        if lane_reason(obs) != 'straight':
+        if self.reason(obs) != 'straight':
             epoch, count = epoch + 1, 0
         else:
             count += 1
@@ -64,7 +112,7 @@ class StraightVision:
         obs, epoch, count = latest
         status = self.feed.status()
         now = self.clock()
-        reason = lane_reason(obs)
+        reason = self.reason(obs)
         if self.stop.is_set() or self.done.is_set():
             reason = 'pipeline failed'
         elif (status['phase'] != 'live' or status['attempts'] != obs.attempt
@@ -106,7 +154,7 @@ class StraightVision:
                 a = obs.analysis
                 self.record.events[-1].update(
                     received_s=obs.received-self.origin, lane=obs.state, lane_epoch=epoch,
-                    reason=lane_reason(obs), direction=a.direction if a else None,
+                    reason=self.reason(obs), direction=a.direction if a else None,
                     wheel_proposal=float(a.wheel) if a else None, processing_ms=obs.processing_ms,
                     samples=[[float(x), float(y)] for x, y in a.samples] if a else [],
                     confident=bool(a and a.confidence[-1]), conflict=bool(a and a.conflict))
@@ -137,6 +185,58 @@ class StraightVision:
             raise
 
 
+class SlowVision(StraightVision):
+    """Require fresh downward motion of road features during the longer trial."""
+
+    anchor = None
+    progress = None
+
+    @staticmethod
+    def reason(obs):
+        reason = lane_reason(obs)
+        if reason == 'straight' and abs(obs.analysis.samples[0][0] - 159.5) > 16:
+            return 'off center'
+        return reason
+
+    @staticmethod
+    def advancing(previous, current):
+        points = cv2.goodFeaturesToTrack(previous, 60, .02, 5)
+        if points is None or len(points) < 4:
+            return False
+        moved, ok, error = cv2.calcOpticalFlowPyrLK(previous, current, points, None,
+                                                   winSize=(15, 15), maxLevel=2)
+        valid = (ok[:, 0] == 1) & (error[:, 0] < 12)
+        flow = (moved - points)[valid, 0]
+        if len(flow) < 4:
+            return False
+        dx, dy = flow.T
+        # Forward motion projects toward the bottom in the lower center of the image.
+        return bool(np.mean((dy >= .75) & (dy <= 15) & (np.abs(dx) < 1.5 * dy)) >= .6)
+
+    def publish(self, obs):
+        super().publish(obs)
+        _, epoch, count = self.latest
+        if not count:
+            self.anchor = self.progress = None
+            return
+        if self.anchor is not None and obs.received - self.anchor[1] < .12:
+            return
+        small = cv2.resize(obs.image, (640, 360), interpolation=cv2.INTER_AREA)
+        road = cv2.cvtColor(small[245:355, 240:400], cv2.COLOR_RGB2GRAY)
+        if self.anchor is not None:
+            old_epoch, received, previous = self.anchor
+            if old_epoch == epoch and obs.received - received <= AGE_S and self.advancing(previous, road):
+                self.progress = (epoch, obs.received)
+        self.anchor = (epoch, obs.received, road)
+
+    def __call__(self):
+        session, evidence = super().__call__()
+        progress = self.progress
+        evidence['progress_age_ms'] = (
+            (self.clock() - progress[1])*1000 if progress and progress[0] == session else None)
+        return session, evidence
+
+
 class SyntheticStraight:
     """Moving timestamp bar above the Kappa crop. No camera or network."""
 
@@ -162,3 +262,17 @@ class SyntheticStraight:
 
     def release(self):
         pass
+
+
+class SyntheticRoll(SyntheticStraight):
+    """Add low-contrast moving road texture to the offline straight fixture."""
+
+    shift = 0
+
+    def read(self):
+        ok, image = super().read()
+        self.shift = (self.shift + 2) % 52
+        for col in (534, 574, 694, 734):
+            for row in range(492 + self.shift, 718, 52):
+                image[row:row + 10, col:col + 10] = 130
+        return ok, image

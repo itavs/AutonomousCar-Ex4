@@ -184,8 +184,42 @@ Rehearse with a synthetic lane, Kappa and in-memory commands.
 
 The separate [supervised ground procedure](docs/STAGE_E1.md) requires a
 clear area, independent cutoff, explicit Arm and a separate Start click.
-The trial allows one centered forward pulse with a lane veto. Physical
-verification is pending. No automatic steering or continuous driving.
+The trial allows one centered forward pulse with a lane veto. A physical
+run recorded all eight requests and timeout neutral at 380.27 ms.
+
+## Stage E.2 lower-throttle straight trial
+
+Rehearse a single six-second window offline with synthetic road motion.
+
+```powershell
+& .\.venv\Scripts\python.exe -m vehicle_control.straight_trial --slow-6s
+```
+
+See the [E.2 ground procedure](docs/STAGE_E1.md#e2-lower-throttle-straight-trial)
+before using the vehicle. The launch briefly reaches 146, then requests
+138. Actual speed is uncalibrated. Steering stays centered and the run can
+end early. Without either six-second flag, E.1 retains its 400 ms limit.
+
+## Stage E.3 timer-only straight trial
+
+Rehearse a six-second timer with a synthetic FPV preview and recording.
+The camera is for observation only. Neither lane detection nor motion
+sensing runs in this mode.
+
+```powershell
+& .\.venv\Scripts\python.exe -m vehicle_control.straight_trial --camera-6s
+```
+
+This command stays offline. Use `--timer-only-6s` instead for no video.
+See the [E.3 ground procedure](docs/STAGE_E1.md#e3-timer-only-straight-trial)
+for supervised use. Video loss does not stop the timer. Centered steering
+cannot correct drift.
+
+## Stage E.4 offline steering review
+
+[Replay a completed E.3 ground run](docs/STAGE_E1.md#e4-offline-steering-review)
+to compare the logged steering and throttle with Kappa proposals, the
+camera axis and the midpoint between the detected road edges. No car is needed.
 
 ## Run the FPV Simulation
 See [simulation setup, smoke test, and measured results](docs/SIMULATION_SETUP.md).

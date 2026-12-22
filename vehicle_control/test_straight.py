@@ -1,4 +1,4 @@
-"""Stage E.1 deterministic inputs, local video and socket doubles only."""
+"""Straight trial deterministic inputs, local video and socket doubles only."""
 
 from contextlib import redirect_stderr
 from dataclasses import replace
@@ -13,9 +13,10 @@ from unittest.mock import Mock, patch
 from physical_camera.observation import Observer
 from .control import SafetyController
 from .model import VehicleCommand
-from .straight_trial import CONFIG, main
-from .straight_vision import CALIBRATION, StraightVision, SyntheticStraight
-from .transport import CAR_ENDPOINT, StraightTransport
+from .straight_trial import CONFIG, StraightDashboard, main
+from .straight_vision import (CALIBRATION, SlowVision, StraightVision, SyntheticRoll,
+                              SyntheticStraight, TimedCamera)
+from .transport import CAR_ENDPOINT, SlowStraightTransport, StraightTransport, TimedStraightTransport
 
 
 IDLE = bytes.fromhex('ca47d500080000006680808000008099')
@@ -39,23 +40,29 @@ class StraightTests(unittest.TestCase):
         self.tmp = Path(self.enterContext(TemporaryDirectory()))
         self.number = 0
 
-    def setup_trial(self, arm=True):
+    def setup_trial(self, arm=True, *, slow=False, timed=False):
         self.now = 0.
         self.number += 1
         self.sock.reset_mock()
-        self.feed = Mock()
-        self.feed.status.return_value = dict(phase='live', attempts=1, received=3)
-        self.vision = StraightVision(self.feed, self.tmp/str(self.number), clock=lambda: self.now)
-        self.link = StraightTransport(self.vision, physical=True, clear_area=True,
-                                      independent_cutoff=True, clock=lambda: self.now)
+        options = dict(physical=True, clear_area=True, independent_cutoff=True, clock=lambda: self.now)
+        if timed:
+            self.link = TimedStraightTransport(**options)
+        else:
+            self.feed = Mock()
+            self.feed.status.return_value = dict(phase='live', attempts=1, received=3)
+            vision = SlowVision if slow else StraightVision
+            transport = SlowStraightTransport if slow else StraightTransport
+            self.vision = vision(self.feed, self.tmp/str(self.number), clock=lambda: self.now)
+            self.link = transport(self.vision, **options)
         self.link.open()
         self.log = Mock(error=None)
         self.c = SafetyController(self.link, CONFIG, trial_seconds=15, logger=self.log, clock=lambda: self.now)
         self.addCleanup(self.c.shutdown)
         self.sock.sendto.assert_not_called()
         if arm:
-            for ms in (0, 40, 80):
-                self.frame(ms)
+            if not timed:
+                for ms in (0, 40, 80):
+                    self.frame(ms)
             self.assertTrue(self.c.arm(focused=True, keys=set()).armed)
             self.tick()
         return self.c
@@ -73,6 +80,184 @@ class StraightTests(unittest.TestCase):
 
     def packets(self):
         return [c.args[0] for c in self.sock.sendto.call_args_list]
+
+    def roll(self, duration_ms):
+        source = SyntheticRoll(None)
+        with patch('vehicle_control.straight_vision.time.sleep'):
+            for ms in range(5, duration_ms + 1, 5):
+                self.now = (80 + ms) / 1000
+                if ms % 40 == 0:
+                    self.frame(ms + 80, image=source.read()[1])
+                self.tick()
+                if not self.c.armed:
+                    break
+
+    def test_timer_only_no_frames_one_start_then_three_neutrals(self):
+        c = self.setup_trial(timed=True)
+        self.assertFalse(c.video_required)
+        self.assertIsNone(c.video_session)
+        header = self.log.write.call_args_list[0].args[0]
+        self.assertEqual((header['profile'], header['camera_required'], header['detector']),
+                         ('E.3', False, None))
+        for ms in range(5, 6501, 5):
+            self.now = ms / 1000
+            c.check()
+            if c.armed:
+                self.tick(start=ms == 500)
+        self.assertEqual(self.link.pulse_at, .5)
+        self.assertAlmostEqual(self.link.neutral_at, 6.48)
+        self.assertEqual(c.latest.reason, 'motor timeout')
+        self.assertFalse(c.armed)
+        self.assertTrue(all(p[9] == 128 and p[14] == p[10] for p in self.packets()))
+        self.assertEqual([p[10] for p in self.packets() if p != IDLE], PROFILE + [138]*112)
+        self.assertEqual(self.packets()[-3:], [IDLE]*3)
+        self.assertFalse(c.arm(focused=True, keys=set()).armed)
+        self.assertFalse(self.tick(start=True).armed)
+        self.assertEqual(self.link.active_packets, 120)
+
+    def test_timer_only_requires_start_and_rejects_manual_drive(self):
+        c = self.setup_trial(timed=True)
+        with self.assertRaises(PermissionError):
+            self.link._packet(VehicleCommand(0, 3/18), .05)
+        self.assertFalse(c.manual({'w'}, focused=True).armed)
+        self.assertEqual(set(self.packets()), {IDLE})
+
+    def test_passive_preview_loss_does_not_stop_timer_but_space_does(self):
+        c = self.setup_trial(timed=True)
+        ui = Mock(control=c, link=self.link)
+        ui.previous_clear.get.return_value = ui.focused.return_value = True
+        ui.emergency.side_effect = lambda: c.stop(emergency=True)
+        self.tick(start=True)
+        for ms in range(5, 2001, 5):
+            self.now = ms/1000
+            StraightDashboard.handle_input(ui, set(), True, camera_ok=ms < 300 or ms >= 1800)
+        self.assertTrue(c.armed)
+        self.assertEqual(self.link.active_packets, 41)
+        StraightDashboard.handle_input(ui, {'space'}, True, camera_ok=False)
+        self.assertTrue(c.emergency)
+        self.assertFalse(c.armed)
+        self.assertEqual(self.packets()[-3:], [IDLE]*3)
+
+    def test_passive_recording_preserves_reconnect_gap_and_command_clock(self):
+        feed = Mock()
+        recorder = TimedCamera(feed, self.tmp/'passive')
+        packets = iter([dict(sequence=1, attempt=1, received=2.5, image=self.image), None,
+                        dict(sequence=2, attempt=2, received=3.75, image=self.image)])
+
+        def read(previous, timeout):
+            packet = next(packets)
+            if packet and packet['sequence'] == 2:
+                recorder.stop.set()
+            return packet
+
+        feed.next.side_effect = read
+        feed.snapshot.return_value = (3.79, dict(received=2), 2.5)
+        with patch('vehicle_control.straight_vision.Observer', side_effect=AssertionError):
+            recorder.start(2.)
+            recorder.worker.join(2)
+            path = recorder.finish(physical=False)
+        report = json.loads((path.parent/'capture.json').read_text())
+        self.assertEqual(report['mode'], 'timed_rehearsal')
+        self.assertEqual(report['timing']['frames'], 2)
+        self.assertEqual([p['pts_us'] for p in report['frames']], [0, 1250000])
+        self.assertEqual([p['received_s'] for p in report['frames']], [.5, 1.75])
+        self.assertEqual([p['attempt'] for p in report['frames']], [1, 2])
+        self.assertTrue(all('lane' not in p for p in report['frames']))
+
+    def test_timer_only_interruptions_end_the_trial(self):
+        for cause in ('space', 'focus', 'watchdog', 'second start', 'keys'):
+            with self.subTest(cause=cause):
+                c = self.setup_trial(timed=True)
+                for ms in range(0, 1001, 5):
+                    self.now = ms/1000
+                    self.tick(start=ms == 0)
+                self.assertTrue(c.armed)
+                if cause == 'watchdog':
+                    self.now = 1.11
+                    c.check()
+                else:
+                    keys = {'space'} if cause == 'space' else {'d'} if cause == 'keys' else set()
+                    self.tick(focused=cause != 'focus', keys=keys, start=cause == 'second start')
+                self.assertFalse(c.armed)
+                self.assertEqual(c.emergency, cause == 'space')
+                self.assertEqual(self.packets()[-3:], [IDLE]*3)
+
+    def test_slow_one_launch_then_138_for_remainder_and_three_neutrals(self):
+        c = self.setup_trial(slow=True)
+        self.assertEqual(set(self.packets()), {IDLE})
+        self.tick(start=True)
+        self.roll(6000)
+        self.assertEqual(c.latest.reason, 'motor timeout')
+        self.assertFalse(c.armed)
+        elapsed = self.link.neutral_at - self.link.pulse_at
+        self.assertAlmostEqual(self.link.duration_s, 5.98)
+        self.assertGreaterEqual(elapsed, self.link.duration_s)
+        self.assertLessEqual(elapsed, self.link.duration_s + .005)  # one polling interval
+        self.assertEqual(self.link.active_packets, 120)
+        active = [p for p in self.packets() if p != IDLE]
+        self.assertEqual([p[10] for p in active], PROFILE + [138]*112)
+        self.assertTrue(all(p[9] == 128 and p[14] == p[10] for p in active))
+        self.assertEqual(self.packets()[-3:], [IDLE]*3)
+        self.assertFalse(c.arm(focused=True, keys=set()).armed)
+        self.assertFalse(self.tick(start=True).armed)
+        self.assertEqual(self.link.active_packets, 120)
+        header = self.log.write.call_args_list[0].args[0]
+        self.assertEqual((header['profile'], header['limit_s']), ('E.2', 6.))
+
+    def test_slow_stationary_lane_aborts_without_power_escalation(self):
+        c = self.setup_trial(slow=True)
+        self.tick(start=True)
+        for ms in range(10, 751, 10):
+            self.now = (80+ms)/1000
+            if not ms % 40:
+                self.frame(ms+80)
+            c.check()
+            if not c.armed:
+                break
+            self.tick()
+        self.assertEqual(c.latest.reason, 'no forward motion detected')
+        self.assertFalse(c.armed)
+        self.assertAlmostEqual(self.link.neutral_at-self.link.pulse_at, .75)
+        self.assertEqual([p[10] for p in self.packets() if p != IDLE], PROFILE + [138]*7)
+        self.assertEqual(self.packets()[-3:], [IDLE]*3)
+
+    def test_slow_loss_drift_focus_and_emergency_during_cruise(self):
+        for cause in ('lane', 'drift', 'focus', 'emergency', 'watchdog', 'no progress'):
+            with self.subTest(cause=cause):
+                c = self.setup_trial(slow=True)
+                self.tick(start=True)
+                self.roll(1200)
+                self.assertTrue(c.armed)
+                count = self.link.active_packets
+                if cause == 'lane':
+                    self.frame(1290, state='INVALID', analysis=None)
+                elif cause == 'drift':
+                    a = self.good.analysis
+                    self.frame(1290, analysis=replace(a, samples=((190, 145), *a.samples[1:])))
+                elif cause == 'focus':
+                    self.tick(focused=False)
+                elif cause == 'emergency':
+                    c.stop(emergency=True)
+                elif cause == 'watchdog':
+                    self.now += .101
+                else:
+                    self.vision.progress = (self.vision.latest[1], self.now - .501)
+                c.check()
+                self.assertFalse(c.armed)
+                self.assertEqual(self.link.active_packets, count)
+                self.assertEqual(self.packets()[-3:], [IDLE]*3)
+                c.shutdown()
+
+    def test_slow_transport_rejects_another_peak_after_launch(self):
+        c = self.setup_trial(slow=True)
+        self.tick(start=True)
+        self.roll(350)
+        self.now = .48
+        self.assertEqual(self.link.active_packets, 8)
+        with self.assertRaises(ConnectionError):
+            self.link.submit(VehicleCommand(0, 1.), expires_at=.54)
+        c.shutdown()
+        self.assertEqual([p[10] for p in self.packets() if p != IDLE], PROFILE)
 
     def test_arm_and_start_are_distinct_one_shot_with_full_reference_profile(self):
         c = self.setup_trial()
@@ -239,7 +424,12 @@ class StraightTests(unittest.TestCase):
         flags = ['--physical-ground', '--clear-area', '--independent-cutoff']
         with patch('tkinter.Tk') as root, redirect_stderr(StringIO()):
             for mask in range(1,7):
+                for options in ([], ['--slow-6s'], ['--timer-only-6s'], ['--camera-6s']):
+                    with self.assertRaises(SystemExit):
+                        main(options + [flag for bit,flag in enumerate(flags) if mask & (1 << bit)])
+            for pair in (['--slow-6s', '--timer-only-6s'], ['--slow-6s', '--camera-6s'],
+                         ['--timer-only-6s', '--camera-6s']):
                 with self.assertRaises(SystemExit):
-                    main([flag for bit,flag in enumerate(flags) if mask & (1 << bit)])
+                    main(pair)
             root.assert_not_called()
             self.socket.assert_not_called()

@@ -8,7 +8,7 @@ import time
 from .model import NEUTRAL, VehicleCommand, number
 from .refresh import PERIOD_S
 from .protocol import (APP_PROFILE, CALIBRATION_LEVELS, DEFAULT_PROFILE, PACKET_PROFILES, STEERING_STEP,
-                       IPHONE_THROTTLE, encode, encode_combined, encode_motor, encode_sequence,
+                       IPHONE_THROTTLE, SLOW_THROTTLE, encode, encode_combined, encode_motor, encode_sequence,
                        steering_span, validate)
 
 
@@ -284,6 +284,7 @@ class MotorTransport(ReferenceTransport):
     """One activation per instance. Center, disarm or session change ends it."""
 
     config_type = MotorConfig
+    sequence = IPHONE_THROTTLE
 
     def __init__(self, config=MotorConfig(), *, clock=time.monotonic):
         super().__init__(config, clock=clock)
@@ -352,7 +353,7 @@ class MotorTransport(ReferenceTransport):
             raise PermissionError('Motor command outside its time limit.')
         if self.pulse_at is not None:
             if (not self.periodic or self._activation_session != self.session
-                    or self.neutral_at is not None or self.active_packets >= 8
+                    or self.neutral_at is not None or self.active_packets >= len(self.sequence) - 1
                     or expires_at > self.pulse_at + self.duration_s
                     or now < self.last_accepted_at + PERIOD_S / 2
                     or now >= self.last_accepted_at + MOTOR_INPUT_TTL_S):
@@ -363,9 +364,9 @@ class MotorTransport(ReferenceTransport):
 
     def _drive_byte(self, demand, index):
         if self.iphone_sequence:
-            if index >= 8:
+            if index >= len(self.sequence) - 1:
                 raise PermissionError('Sequence exhausted.')
-            drive = IPHONE_THROTTLE[index]
+            drive = self.sequence[index]
             if not 128 < drive <= 146 or demand.throttle != (drive - 128) / 18:
                 raise ValueError('Unexpected sequence demand.')
             return drive
@@ -380,7 +381,8 @@ class MotorTransport(ReferenceTransport):
         if demand != NEUTRAL:
             self._check_window(expires_at)
             drive = self._drive_byte(demand, self.active_packets)
-        payload = (encode_sequence(demand, self.active_packets) if self.iphone_sequence
+        payload = (encode_sequence(demand, self.active_packets, slow=self.sequence is SLOW_THROTTLE)
+                   if self.iphone_sequence
                    else encode_motor(demand, self.step))
         # Independent full-frame allowlist, including center, throttle and XOR.
         # With bytes 9 and 11 both at 128, the XOR must equal the throttle byte.
@@ -390,8 +392,35 @@ class MotorTransport(ReferenceTransport):
         return payload
 
 
+class TimedStraightTransport(MotorTransport):
+    """E.3 uses one timed sequence, authorized only for the started link session."""
+
+    profile = 'E.3'
+    sequence = SLOW_THROTTLE
+    limit_s = 6.
+
+    def __init__(self, *, physical=False, clear_area=False, independent_cutoff=False,
+                 clock=time.perf_counter):
+        if clear_area is not physical:
+            raise ValueError('Physical timed trials require a clear area.')
+        super().__init__(MotorConfig.iphone(physical=physical, independent_cutoff=independent_cutoff),
+                         clock=clock)
+        self.started_session = None
+
+    @property
+    def mode(self):
+        return 'TIMED / UDP' if self.physical else 'TIMED / DRY RUN'
+
+    def _packet(self, demand, expires_at):
+        if demand != NEUTRAL and (self.started_session is None or self.started_session != self.session):
+            raise PermissionError('Start required in this session.')
+        return super()._packet(demand, expires_at)
+
+
 class StraightTransport(MotorTransport):
     """E.1 never accepts a turn, a direct motor input or an unguarded sequence."""
+
+    profile = 'E.1'
 
     def __init__(self, lane, *, physical=False, clear_area=False, independent_cutoff=False,
                  clock=time.perf_counter):
@@ -416,6 +445,28 @@ class StraightTransport(MotorTransport):
         if demand != NEUTRAL and (self.started_session is None or self.check_lane() != self.started_session):
             raise PermissionError('Missing Start or lost Kappa permission.')
         return payload
+
+
+class SlowStraightTransport(StraightTransport):
+    """E.2 never escalates on a stall. All E.1 interlocks remain in force."""
+
+    profile = 'E.2'
+    sequence = SLOW_THROTTLE
+    limit_s = 6.
+    grace_s = .75
+    progress_timeout_s = .5
+
+    def check_lane(self):
+        session = super().check_lane()
+        if session is None or self.pulse_at is None:
+            return session
+        now = self.clock()
+        if now - self.pulse_at >= self.grace_s:
+            age = self.evidence.get('progress_age_ms')
+            if not number(age) or not 0 <= age < self.progress_timeout_s * 1000:
+                self.evidence = dict(self.evidence, gate='no forward motion detected')
+                return None
+        return session
 
 
 class IntegratedTransport(MotorTransport):
