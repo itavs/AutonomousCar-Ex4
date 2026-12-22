@@ -472,6 +472,7 @@ class SlowStraightTransport(StraightTransport):
 class KeepingTransport(SlowStraightTransport):
     """E.5 combines a single E.3 window with approved, frame-bound corrections."""
     profile = 'E.5'
+    race = False
     steering_limit = .25
 
     def __init__(self, lane, **kwargs):
@@ -515,13 +516,16 @@ class KeepingTransport(SlowStraightTransport):
                     or any(x*demand.steering < 0 for x in self.history[-7:])):
                 raise PermissionError('Pulse or reversal limit.')
             self.history.append(demand.steering)
-        payload = encode_combined(demand, self.active_packets, slow=True)
+        payload = self.combined(demand)
         turn = {-.25:112, 0.:128, .25:144}[demand.steering]
         expected = bytes.fromhex('ca47d5000800000066') + bytes(
             (turn, drive, 128, 0, 0, turn ^ drive ^ 128, 153))
         if type(payload) is not bytes or payload != expected:
             raise ValueError('Unexpected E.5 datagram.')
         return payload
+
+    def combined(self, demand):
+        return encode_combined(demand, self.active_packets, slow=True)
 
 
 class IntegratedTransport(MotorTransport):

@@ -19,7 +19,11 @@ metadata. Work proceeds one task at a time, with user review between tasks.
 The [E.4 stationary calibration and shadow controller](STAGE_E4.md) passed
 offline pose checks and full E.3 replay. The owner completed the stationary
 three-pose calibration. [E.5 straight lane keeping](STAGE_E5.md) passed
-offline feedback and abort checks. Physical response remains unverified.
+offline feedback and abort checks. Its physical attempt stopped after 0.46 s
+when a required scan line disappeared. The [race application](RACE.md)
+fits the available border pairs. Offline rehearsals covered 60 s, adaptive
+commands, synthetic lap sightings and recording. Physical launch, sustained
+curve tracking, scoring and race evidence still require supervised verification.
 
 Task 9 also includes an [offline continuation and steering experiment](CONTINUATION.md).
 The [Kappa profile](KAPPA.md) was checked offline against one manually moved

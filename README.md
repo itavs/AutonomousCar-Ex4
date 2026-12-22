@@ -7,6 +7,21 @@ The owner benchmarked all three camera modes on the car. PyAV over TCP is
 the default for preview and camera-only recording. Physical races are pending.
 The official assignment is [I2SE_Exe4.docx.pdf](I2SE_Exe4.docx.pdf).
 
+## Autonomous race
+
+Use the [race application](docs/RACE.md) for the calibrated board. One
+window provides live FPV, start, stop, emergency stop, continuous steering,
+provisional lap counts and recording. The default command below rehearses
+the 60-second race without a vehicle. Check the selected calibration path.
+
+```powershell
+$axis = (Get-ChildItem runs/calibration/axis-*.json | Sort-Object LastWriteTime -Descending | Select-Object -First 1).FullName
+& .\.venv\Scripts\python.exe -m vehicle_control.straight_trial --race $axis
+```
+
+See the guide for the two printed markers and supervised physical options.
+The earlier experiments below remain available for reproducing past results.
+
 ## Problem
 Develop an end-to-end system that will autonomously drive a mini RC car
 in real time using its onboard first-person-view (FPV) video.

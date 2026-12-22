@@ -48,7 +48,8 @@ class StraightDashboard(MotorDashboard):
                                           font=('Segoe UI', 13, 'bold'), takefocus=False)
         self.emergency_button.bind('<ButtonPress-1>', lambda event: self.emergency())
         self.emergency_button.pack(fill='x')
-        limit = ('6 s limit: C.3 launch then 138' if self.link.limit_s == 6
+        limit = (f'{self.link.limit_s} s race' if self.control.race else
+                 '6 s limit: C.3 launch then 138' if self.link.limit_s == 6
                  else 'One C.3 pulse, 400 ms limit')
         steering = 'AUTO STEER +/-25%' if self.control.keeping else 'Steering fixed at 128'
         label(self.root, f'{steering}   /   {limit}   /   No obstacle detection', 11, RED, True)
@@ -65,6 +66,12 @@ class StraightDashboard(MotorDashboard):
         self.start_button = tk.Button(bar, text='START ONCE', command=self.start_once,
                                       takefocus=False, state='disabled', font=('Segoe UI', 12, 'bold'))
         self.start_button.pack(side='right')
+        if self.control.race:
+            self.start_button.config(text='START AUTONOMOUS')
+            self.emergency_button.config(text='EMERGENCY STOP    /    Space    /    Esc exits')
+            tk.Button(bar, text='STOP', command=lambda: self.control.stop('operator stop'),
+                      takefocus=False, font=('Segoe UI',12,'bold')).pack(side='right')
+            self.score = label(self.root, 'Waiting for Start  /  Place finish 0 and checkpoint 1', 11, GREEN)
         self.axes = label(self.root, '', 11, AMBER, True, True)
 
     def preview_image(self, pixels):
@@ -116,7 +123,10 @@ class StraightDashboard(MotorDashboard):
             self.screen.delete('all')
             self.screen.create_text(224, 126, text='Preview unavailable', fill=RED, font=('Segoe UI', 14))
             self.vision.displayed = None
-        self.camera.config(text=f"Kappa: {evidence['gate']}   /   Frame {self.sequence}"
+        gate = evidence['gate']
+        if self.control.race and session:
+            gate = 'limited' if evidence['limited'] else 'bend' if evidence['bend'] else 'straight'
+        self.camera.config(text=f"Kappa: {gate}   /   Frame {self.sequence}"
                            f"   /   {evidence.get('lane_age_ms', 0):.0f} ms",
                            fg=GREEN if session else RED)
         return session is not None
@@ -140,7 +150,8 @@ class StraightDashboard(MotorDashboard):
             left = max(0, self.control.pulse_end - now)
             self.arm_button.config(text=f'TIMER ONLY   /   {left:.2f} s to neutral')
         ready = (decision.armed and decision.reason == 'motor ready' and not keys
-                 and self.previous_clear.get() and self.control.trial_end - now > self.link.duration_s)
+                 and self.previous_clear.get() and self.control.trial_end - now >
+                 (0 if self.control.race else self.link.duration_s))
         self.start_button.config(state='normal' if ready else 'disabled')
 
     def start_once(self):
@@ -174,6 +185,13 @@ class StraightDashboard(MotorDashboard):
             else:
                 self.control.straight_tick(focused=focused and self.focused(), keys=keys)
         self.show_timer(keys, now)
+        if self.control.race:
+            stats = self.vision.counter.stats()
+            avg = stats['average_s']
+            tag = self.vision.latest[0].marker if self.vision.latest else None
+            self.score.config(text=f"REC   /   Provisional laps {stats['provisional_laps']}   /   "
+                              + (f"Mean {avg:.2f} s" if avg else "Mean --")
+                              + f"   /   Marker {tag if tag is not None else '--'}   /   Next {self.vision.counter.need}")
         p = self.link.last_packet
         values = f'Steer {p[9]}    Throttle {p[10]}' if p else 'No packet yet'
         timing = ''
@@ -197,6 +215,8 @@ class DryStraightDashboard(StraightDashboard):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     profiles = parser.add_mutually_exclusive_group()
+    profiles.add_argument('--race', type=Path, metavar='AXIS', help='Continuous 60 second race')
+    parser.add_argument('--short', action='store_true', help='Limit race to 6 seconds for supervised checks')
     profiles.add_argument('--keep-6s', type=Path, metavar='AXIS', help='E.5 calibrated lane keeping')
     profiles.add_argument('--slow-6s', action='store_true',
                           help='E.2: up to six seconds with Kappa and motion checks')
@@ -208,22 +228,24 @@ def main(argv=None):
     parser.add_argument('--clear-area', action='store_true')
     parser.add_argument('--independent-cutoff', action='store_true')
     args = parser.parse_args(argv)
+    if args.short and not args.race:
+        parser.error('--short requires --race')
     if sys.platform != 'win32':
         parser.error('Windows foreground and keyboard checks required.')
     physical = args.physical_ground
     if not (physical == args.clear_area == args.independent_cutoff):
         parser.error('Ground test requires --physical-ground --clear-area --independent-cutoff.')
-    directory = Path('runs/straight') / uuid4().hex
+    directory = Path('runs/races' if args.race else 'runs/straight') / uuid4().hex
     options = dict(physical=physical, clear_area=args.clear_area,
                    independent_cutoff=args.independent_cutoff)
     monitor = None
     controller_config = CONFIG
-    if args.keep_6s:
+    if args.keep_6s or args.race:
         import cv2
         cv2.setNumThreads(1)
         from .keeping import LaneVision, validated_axis
         try:
-            reference = validated_axis(args.keep_6s)
+            reference = validated_axis(args.keep_6s or args.race)
         except (OSError, TypeError, ValueError, AttributeError, KeyError) as exc:
             parser.error(f'Invalid E.4 calibration: {exc}')
         controller_config = VehicleConfig(max_throttle=1., max_steering=.25, expiry_s=MOTOR_INPUT_TTL_S)
@@ -236,9 +258,20 @@ def main(argv=None):
                                       SyntheticStraight, TimedCamera)
 
         config = CameraConfig(stale_s=AGE_S)
-        source = SyntheticRoll if args.slow_6s or args.camera_6s or args.keep_6s else SyntheticStraight
+        source = SyntheticRoll if args.slow_6s or args.camera_6s or args.keep_6s or args.race else SyntheticStraight
+        if args.race and not physical:
+            from .racing import Rehearsal
+            rehearsal = Rehearsal(config)
+            source = lambda _: rehearsal
         feed = CameraFeed(config) if physical else CameraFeed(config, opener=source)
-        if args.keep_6s:
+        if args.race:
+            from .racing import RaceLink, RaceVision, prepare_markers
+            prepare_markers()
+            vision = RaceVision(feed, directory, reference)
+            if not physical:
+                rehearsal.counter = vision.counter
+            link = RaceLink(vision, seconds=6 if args.short else 60, **options)
+        elif args.keep_6s:
             vision = LaneVision(feed, directory, reference)
             link = KeepingTransport(vision, **options)
         elif args.camera_6s:
@@ -248,6 +281,11 @@ def main(argv=None):
             transport = SlowStraightTransport if args.slow_6s else StraightTransport
             link = transport(vision, **options)
     with ExitStack() as stack:
+        if args.race:
+            import ctypes
+            timer = ctypes.WinDLL('winmm')
+            if timer.timeBeginPeriod(1) == 0:
+                stack.callback(timer.timeEndPeriod,1)
         root = tk.Tk()
         stack.callback(root.destroy)
         try:
@@ -273,6 +311,9 @@ def main(argv=None):
         root.mainloop()
         if window.error:
             raise window.error
+    if args.race:
+        from .race_record import export
+        export(directory, log.path, link, physical)
     if vision is not None:
         print(f'Video timing verified. Review {directory} and the observer notes.')
 

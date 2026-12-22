@@ -1,7 +1,9 @@
 # E.5 — Supervised straight lane keeping
 
 Task 9 experiment. Physical E.4 stationary calibration was reported successful.
-**E.5 has only offline evidence.** Use the existing Windows environment. All
+**Historical trial.** The owner reported motor noise without visible travel.
+The physical attempt ended early. See the [race application](RACE.md) for
+the diagnosis and current launcher. Use the existing Windows environment. All
 paths below are relative to the project root. Keep calibration and trials private.
 
 ## Check before connecting a vehicle

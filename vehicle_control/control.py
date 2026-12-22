@@ -138,6 +138,7 @@ class SafetyController:
         self.motor = isinstance(transport, MotorTransport)
         self.integrated = isinstance(transport, IntegratedTransport)
         self.keeping = isinstance(transport, KeepingTransport)
+        self.race = self.keeping and transport.race
         if self.keeping and config.max_steering != .25:
             raise ValueError('E.5 requires the verified steering limit.')
         self.lane_required = isinstance(transport, StraightTransport)
@@ -203,6 +204,9 @@ class SafetyController:
                                   detector='kappa' if self.lane_required else None)
                     if self.keeping:
                         limits.update(steering_bytes=(112, 128, 144), reference=asdict(transport.lane.reference))
+                    if self.race:
+                        limits.pop('throttle_bytes')
+                        limits.update(launch=transport.sequence[:8], cruise=[135,137,138])
             if self.refresh:
                 limits.update(profile='B.4', packet_profile=transport.packet_profile,
                               period_s=PERIOD_S, hold_limit_s=LIMIT_S, guard_s=GUARD_S)
@@ -411,6 +415,9 @@ class SafetyController:
                             or self.latest.reason != 'motor ready'):
                         return self._stop('invalid Start')
                     self.transport.started_session = self.armed_video if self.lane_required else self.session
+                    if self.race:
+                        self.trial_end = issued + self.transport.limit_s
+                        self.transport.lane.counter.start = issued
                 if self.transport.started_session is not None:
                     request = VehicleCommand(0, 1.)
             if self.motor:
@@ -490,6 +497,8 @@ class SafetyController:
             if self.keeping:
                 try:
                     request = VehicleCommand(self.transport.correction(), request.throttle)
+                    if self.race:
+                        drive = self.transport.sequence[self.sequence_index]
                 except ValueError as exc:
                     return self._stop(str(exc))
             validated = VehicleCommand(request.steering, (drive - 128) / 18)

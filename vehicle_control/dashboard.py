@@ -83,7 +83,8 @@ class Dashboard:
             widget.pack(fill='x')
             return widget
 
-        label(root, self.link.mode + '    /    MANUAL INPUT', 18, RED if self.link.physical else GREEN, True)
+        title = 'AUTONOMOUS RACE' if getattr(controller, 'race', False) else 'MANUAL INPUT'
+        label(root, self.link.mode + '    /    ' + title, 18, RED if self.link.physical else GREEN, True)
         label(root, output + '    •    No vehicle feedback    •    Calibration unverified',
               11, RED if self.link.physical else MUTED)
         main = tk.Frame(root, bg=BG)

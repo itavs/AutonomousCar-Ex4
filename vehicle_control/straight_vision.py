@@ -163,6 +163,9 @@ class StraightVision:
                         shadow=vars(obs.proposal) if obs.proposal else None,
                         boundaries=[[float(l), float(r), y] for l,r,y,ml,mr in a.boundaries
                                     if not ml and not mr] if a else [])
+                if hasattr(obs, 'marker'):
+                    self.record.events[-1].update(marker=obs.marker, road=vars(obs.road) if obs.road else None,
+                        limited=obs.estimate.limited if obs.estimate else True)
                 if len(self.record.events) >= 2:
                     self.saved = (epoch, obs.received)
         except Exception as exc:
