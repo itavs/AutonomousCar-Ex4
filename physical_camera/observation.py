@@ -1,7 +1,7 @@
 """Image-only observations. No actuator interface or command queue."""
 
 from collections import Counter, deque
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 import threading
 import time
 
@@ -45,6 +45,7 @@ class Observation:
     analysis: Analysis | None
     processing_ms: float
     state: str
+    grid: np.ndarray | None = field(default=None, kw_only=True, repr=False, compare=False)
 
     def checked(self, status, now, max_age):
         if status['phase'] != 'live' or self.attempt != status['attempts']:
@@ -57,6 +58,8 @@ class Observation:
 class Observer:
     def __init__(self, calibration):
         self.calibration = calibration
+        self.keep_grid = False
+        self.image_only = False
         self.analyzer = None
         self.previous = None
         self.attempt = None
@@ -68,12 +71,16 @@ class Observer:
         received = packet['received']
         attempt = packet['attempt']
         result = None
+        small = None
         state = 'INVALID'
         if (not isinstance(image, np.ndarray) or image.dtype != np.uint8 or image.ndim != 3
                 or image.shape[2] != 3 or min(image.shape[:2]) < 32):
             image = None
         elif not 0 <= start-received <= self.calibration.max_age:
             state = 'STALE'
+        elif self.image_only:
+            # Full-frame consumers run their own detector after publication.
+            state = 'IMAGE'
         else:
             if (self.analyzer is None or self.attempt != attempt or self.shape != image.shape
                     or not 0 < received-self.previous <= self.calibration.max_age):
@@ -96,7 +103,8 @@ class Observer:
         # A malformed input or expired frame breaks continuity.
         if image is None or state == 'STALE':
             self.analyzer = None
-        return Observation(packet['sequence'], attempt, received, image, result, (end-start)*1000, state)
+        return Observation(packet['sequence'], attempt, received, image, result, (end-start)*1000, state,
+                           grid=small if self.keep_grid else None)
 
 
 def live_packets(feed, stop):

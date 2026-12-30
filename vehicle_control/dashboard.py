@@ -15,7 +15,7 @@ AMBER = '#ffcb72'
 RED = '#ff8383'
 
 
-CONTROLS = {87: 'w', 83: 's', 65: 'a', 68: 'd', 37: 'left', 38: 'up',
+CONTROLS = {87: 'w', 83: 's', 65: 'a', 68: 'd', 81: 'q', 37: 'left', 38: 'up',
             39: 'right', 40: 'down', 32: 'space', 13: 'enter', 27: 'escape'}
 # Shift, Ctrl, Alt, Print Screen, Windows and the left/right modifier variants.
 SHORTCUTS = {16, 17, 18, 44, 91, 92, *range(160, 166)}
@@ -84,7 +84,7 @@ class Dashboard:
             return widget
 
         title = 'AUTONOMOUS RACE' if getattr(controller, 'race', False) else 'MANUAL INPUT'
-        label(root, self.link.mode + '    /    ' + title, 18, RED if self.link.physical else GREEN, True)
+        self.mode_title = label(root, self.link.mode + '    /    ' + title, 18, RED if self.link.physical else GREEN, True)
         label(root, output + '    •    No vehicle feedback    •    Calibration unverified',
               11, RED if self.link.physical else MUTED)
         main = tk.Frame(root, bg=BG)
@@ -106,11 +106,11 @@ class Dashboard:
         self.validated = label(right, '', 11, GREEN, mono=True)
         cfg = controller.config
         limits = f'{controller.steering_limit:8.2%}  {controller.throttle_limit:8.1%}'
-        label(right, 'Limits          ' + limits, 11, MUTED, mono=True)
+        self.limit_label = label(right, 'Limits          ' + limits, 11, MUTED, mono=True)
         ramp = 'Propulsion locked' if self.link.steering_only else f'Ramp {cfg.acceleration:.0%}/s'
         if controller.motor:
             ramp = 'C.3 throttle 128–146' if controller.integrated else 'Steering locked at 128'
-        label(right, f'{ramp}    •    Expiry {1000*cfg.expiry_s:.0f} ms', 10, MUTED)
+        self.ramp_label = label(right, f'{ramp}    •    Expiry {1000*cfg.expiry_s:.0f} ms', 10, MUTED)
         self.status = label(right, '', 11)
         self.diagnostic = label(right, '', 10, MUTED)
         self.diagnostic.config(width=42)

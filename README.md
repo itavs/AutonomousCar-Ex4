@@ -9,6 +9,16 @@ The official assignment is [I2SE_Exe4.docx.pdf](I2SE_Exe4.docx.pdf).
 
 ## Autonomous race
 
+Run the [closed-loop board simulation](docs/RACE.md#closed-loop-board-simulation)
+without a car or DonkeySim. It prints the local MP4 replay path. Add
+`--left` for the opposite direction.
+
+```powershell
+& .\.venv\Scripts\python.exe -m simulation.board_loop
+```
+
+For supervised keyboard driving, see [manual recording](docs/RACE.md#manual-recording) (W/A/D, Q to stop).
+
 Use the [race application](docs/RACE.md) for the calibrated board. One
 window provides live FPV, start, stop, emergency stop, continuous steering,
 provisional lap counts and recording. The default command below rehearses

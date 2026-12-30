@@ -77,6 +77,7 @@ class StraightVision:
     """Keep perception independent of Tk and compression. Latch gaps across UI polls."""
 
     reason = staticmethod(lane_reason)
+    ready_reason = 'straight'
 
     def __init__(self, feed, directory, *, clock=time.perf_counter):
         self.feed = feed
@@ -91,12 +92,20 @@ class StraightVision:
         self.reader = Thread(target=self._read, name='straight-kappa')
         self.writer = Thread(target=self._write, name='straight-video')
 
+    def gate_reason(self, obs):
+        return self.reason(obs)
+
+    def continuous(self, prior, obs, count):
+        return prior.sequence + 1 == obs.sequence
+
     def publish(self, obs):
         prior, epoch, count = self.latest or (None, 1, 0)
-        if prior and (prior.attempt != obs.attempt or prior.sequence + 1 != obs.sequence
-                      or not 0 < obs.received - prior.received <= AGE_S):
+        if prior and (getattr(prior, 'manual', False) != getattr(obs, 'manual', False)
+                      or prior.attempt != obs.attempt
+                      or not 0 < obs.received - prior.received <= AGE_S
+                      or not self.continuous(prior, obs, count)):
             epoch, count = epoch + 1, 0
-        if self.reason(obs) != 'straight':
+        if self.gate_reason(obs) != self.ready_reason:
             epoch, count = epoch + 1, 0
         else:
             count += 1
@@ -112,13 +121,13 @@ class StraightVision:
         obs, epoch, count = latest
         status = self.feed.status()
         now = self.clock()
-        reason = self.reason(obs)
+        reason = self.gate_reason(obs)
         if self.stop.is_set() or self.done.is_set():
             reason = 'pipeline failed'
         elif (status['phase'] != 'live' or status['attempts'] != obs.attempt
               or not 0 <= now - obs.received <= AGE_S):
             reason = 'camera lost or stale'
-        elif reason == 'straight':
+        elif reason == self.ready_reason:
             if count < MIN_FRAMES:
                 reason = 'stabilizing'
             elif shown is None or shown[0] != epoch or not 0 <= now - shown[1] <= AGE_S:
@@ -127,18 +136,23 @@ class StraightVision:
                 reason = 'recorder lag'
         evidence = dict(frame_sequence=obs.sequence, camera_attempt=obs.attempt,
                         gate=reason, lane_epoch=epoch, lane_age_ms=(now-obs.received)*1000)
-        return (epoch if reason == 'straight' else None), evidence
+        return (epoch if reason == self.ready_reason else None), evidence
+
+    def process_packet(self, packet, timestamp):
+        """Vision thread only. Control reads the published snapshot."""
+        started = time.perf_counter()
+        obs = self.observer.process(packet, timestamp)
+        self.publish(obs)
+        self.pending.put_nowait((*self.latest,(time.perf_counter()-started)*1000))
 
     def _read(self):
         try:
             for packet, timestamp in live_packets(self.feed, self.stop):
-                obs = self.observer.process(packet, timestamp)
-                self.publish(obs)
-                self.pending.put_nowait(self.latest)
+                self.process_packet(packet, timestamp)
         except Full:
             self.error = 'Recorder queue full'
         except Exception as exc:
-            self.error = f'Camera or Kappa failed ({type(exc).__name__})'
+            self.error = f'Camera or detector failed ({type(exc).__name__})'
         finally:
             self.done.set()
 
@@ -146,16 +160,29 @@ class StraightVision:
         try:
             while not self.done.is_set() or not self.pending.empty():
                 try:
-                    obs, epoch, _ = self.pending.get(timeout=.05)
+                    obs, epoch, _, *timing = self.pending.get(timeout=.05)
                 except Empty:
                     continue
                 self.record.add(dict(sequence=obs.sequence, attempt=obs.attempt,
                                      received=obs.received, image=obs.image))
+                if obs.grid is not None:
+                    # Save the exact pre-encoder detector input on the writer
+                    # thread. MP4 decoding can change thin boundary pixels.
+                    name = f'grid/{obs.sequence:08d}.png'
+                    target = self.record.directory/name
+                    target.parent.mkdir(exist_ok=True)
+                    ok, png = cv2.imencode('.png', obs.grid[:,:,::-1],
+                                           [cv2.IMWRITE_PNG_COMPRESSION, 1])
+                    if not ok:
+                        raise RuntimeError('Cannot encode detector input')
+                    target.write_bytes(png.tobytes())
+                    self.record.events[-1]['grid'] = name
                 a = obs.analysis
                 self.record.events[-1].update(
                     received_s=obs.received-self.origin, lane=obs.state, lane_epoch=epoch,
                     reason=self.reason(obs), direction=a.direction if a else None,
                     wheel_proposal=float(a.wheel) if a else None, processing_ms=obs.processing_ms,
+                    pipeline_ms=timing[0] if timing else None,
                     samples=[[float(x), float(y)] for x, y in a.samples] if a else [],
                     confident=bool(a and a.confidence[-1]), conflict=bool(a and a.conflict))
                 if hasattr(obs, 'proposal'):
@@ -163,6 +190,10 @@ class StraightVision:
                         shadow=vars(obs.proposal) if obs.proposal else None,
                         boundaries=[[float(l), float(r), y] for l,r,y,ml,mr in a.boundaries
                                     if not ml and not mr] if a else [])
+                if getattr(obs, 'anchor_result', None) is not None and obs.analysis is None:
+                    cmd = obs.anchor_result
+                    self.record.events[-1].update(engine_state=cmd.state, detector_tier=int(cmd.tier),
+                                                  wheel_proposal=cmd.wheel, speed_proposal=cmd.speed)
                 if hasattr(obs, 'marker'):
                     self.record.events[-1].update(marker=obs.marker, road=vars(obs.road) if obs.road else None,
                         limited=obs.estimate.limited if obs.estimate else True)
@@ -223,6 +254,9 @@ class SlowVision(StraightVision):
 
     def publish(self, obs):
         super().publish(obs)
+        self.update_progress(obs)
+
+    def update_progress(self, obs):
         _, epoch, count = self.latest
         if not count:
             self.anchor = self.progress = None

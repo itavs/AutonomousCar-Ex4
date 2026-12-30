@@ -49,7 +49,7 @@ class CalibrationTests(unittest.TestCase):
         self.factory.assert_not_called()
 
     def test_all_levels_are_bounded_and_logged(self):
-        for level, left, right in ((.25, 112, 144), (.375, 104, 152), (.5, 96, 160), (.6, 90, 166)):
+        for level, left, right in ((.25, 112, 144), (.375, 104, 152), (.5, 96, 160), (.6, 90, 166), (1., 0, 255)):
             with self.subTest(level=level), TemporaryDirectory() as tmp:
                 self.now = 0.
                 self.socket.reset_mock()
@@ -131,7 +131,7 @@ class CalibrationTests(unittest.TestCase):
         with patch('tkinter.Tk'), patch('builtins.print'), \
                 patch('vehicle_control.steering_test.FocusCheckDashboard') as ui:
             ui.return_value.error = None
-            for level in ('25', '37.5', '50', '60'):
+            for level in ('25', '37.5', '50', '60', '100'):
                 main(['--focus-check', '--calibrate', level])
                 trial = ui.call_args.args[1]
                 self.assertEqual(trial.steering_limit, float(level)/100)

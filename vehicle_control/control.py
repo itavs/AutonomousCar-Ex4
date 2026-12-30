@@ -84,9 +84,10 @@ class ManualController:
 
 
 class ControlLogger:
-    def __init__(self, config, directory=Path('runs/control'), *, mode='MOCK'):
+    def __init__(self, config, directory=Path('runs/control'), *, mode='MOCK', use_directory_stamp=False):
         directory.mkdir(parents=True, exist_ok=True)
-        self.path = directory / f'{mode.split()[0].lower()}-{uuid4().hex}.jsonl'
+        stamp = directory.name if use_directory_stamp else uuid4().hex
+        self.path = directory / f'{mode.split()[0].lower()}-{stamp}.jsonl'
         self.file = self.path.open('x', encoding='utf-8', buffering=1)
         self.rows = SimpleQueue()
         self.error = None
@@ -139,8 +140,8 @@ class SafetyController:
         self.integrated = isinstance(transport, IntegratedTransport)
         self.keeping = isinstance(transport, KeepingTransport)
         self.race = self.keeping and transport.race
-        if self.keeping and config.max_steering != .25:
-            raise ValueError('E.5 requires the verified steering limit.')
+        if self.keeping and config.max_steering != transport.steering_limit:
+            raise ValueError('Steering limit must match the selected profile.')
         self.lane_required = isinstance(transport, StraightTransport)
         self.straight = self.lane_required or isinstance(transport, TimedStraightTransport)
         self.video_session = transport.check_lane if self.lane_required else video_session
@@ -157,6 +158,7 @@ class SafetyController:
         self.motor_window = (RefreshWindow(duration_s=transport.duration_s)
                              if self.motor and transport.periodic else None)
         self.pulse_end = None
+        self.turn_end = None
         self.sequence_index = 0
         if self.motor and (trial_seconds != 15 or refresh or config.max_throttle != transport.max_demand):
             raise ValueError('Stage C requires matching motor limits and a 15 s trial.')
@@ -205,8 +207,18 @@ class SafetyController:
                     if self.keeping:
                         limits.update(steering_bytes=(112, 128, 144), reference=asdict(transport.lane.reference))
                     if self.race:
+                        if getattr(transport, 'mobilcar', False):
+                            limits['detector'] = 'mobilcar'
                         limits.pop('throttle_bytes')
                         limits.update(launch=transport.sequence[:8], cruise=[135,137,138])
+                        if hasattr(transport, 'align'):
+                            limits['alignment_enabled'] = transport.align
+                            limits['edge_alignment'] = transport.edge_align
+                        if hasattr(transport, 'cruise'):
+                            limits.update(cruise=transport.cruise, steering_bytes=sorted(transport.steering_codes.values()))
+                        if hasattr(transport, 'pulse_ms'):
+                            limits.update(cruise=getattr(transport,'cruise',[138]), steering_bytes=(transport.steering_codes[-transport.steering_limit], 128),
+                                          pulse_ms=transport.pulse_ms, start_slot=transport.start_slot)
             if self.refresh:
                 limits.update(profile='B.4', packet_profile=transport.packet_profile,
                               period_s=PERIOD_S, hold_limit_s=LIMIT_S, guard_s=GUARD_S)
@@ -247,6 +259,8 @@ class SafetyController:
             if self.transport.accepted == prior:
                 handoff = 'idle'
         except Exception:
+            if getattr(self.transport, 'edge_align', False) is True:
+                self.emergency = True
             self.armed = False
             failed = validated
             handoff = 'failed'
@@ -269,6 +283,8 @@ class SafetyController:
                                transmitted=transmitted is True)
         if self.logger:
             row = asdict(self.latest)
+            if self.race and getattr(self.transport,'manual_drive',None) is not None:
+                row.update(driver='keyboard',keys=sorted(self.transport.manual_drive.keys) if self.armed else [])
             rehearsal = self.straight and not self.transport.physical
             if self.lane_required and validated != NEUTRAL:
                 row.update(self.transport.evidence)
@@ -302,12 +318,12 @@ class SafetyController:
                     return result
         return self._publish(reason, requested, NEUTRAL)
 
-    def stop(self, reason='focus lost', *, emergency=False):
+    def stop(self, reason=None, *, emergency=False):
         with self.lock:
             if self.closed:
                 return self.latest
             self.emergency |= emergency
-            return self._stop('emergency stop' if emergency else reason)
+            return self._stop(reason or ('emergency stop' if emergency else 'focus lost'))
 
     def current_video(self):
         """Only fresh displayed frames from the armed camera connection qualify."""
@@ -384,7 +400,16 @@ class SafetyController:
             return self.stop('focus lost' if not focused else 'keyboard input', emergency='space' in keys)
         return self._apply(NEUTRAL, self.clock(), start=start)
 
-    def _apply(self, request, issued, *, start=False):
+    def keyboard_tick(self, *, focused, keys, start=False):
+        if not self.race or getattr(self.transport,'manual_drive',None) is None:
+            raise RuntimeError('Select Manual before Start')
+        if keys & {'q','space'}:
+            return self.stop('emergency stop',emergency=True)
+        if not focused or (start and keys):
+            return self.stop('focus lost' if not focused else 'release keys before Start')
+        return self._apply(NEUTRAL,self.clock(),start=start,keyboard=frozenset(keys))
+
+    def _apply(self, request, issued, *, start=False, keyboard=None):
         with self.lock:
             if self.closed:
                 return self.latest
@@ -409,6 +434,31 @@ class SafetyController:
                 return self._stop('expired', request)
             if issued < self.last_tick:
                 return self._stop('out of order', request)
+            manual = getattr(self.transport,'manual_drive',None) if self.race else None
+            if manual is not None:
+                if keyboard is None:
+                    return self._stop('manual mode requires keyboard input')
+                if start:
+                    if self.transport.started_session is not None or self.latest.reason!='armed':
+                        return self._stop('invalid manual Start')
+                    self.transport.started_session = self.armed_video
+                    # Keep the one-start latch. Each keyboard sample still expires
+                    # independently through _deadline and the watchdog.
+                    self.trial_end = float('inf')
+                    self.transport.lane.counter.start = issued
+                if self.transport.started_session != self.armed_video:
+                    return self._stop('manual Start required')
+                try:
+                    sample = manual.sample(keyboard,now)
+                except ValueError as exc:
+                    return self._stop(str(exc))
+                if sample is None:
+                    return self.latest
+                self.last_tick = issued
+                self.deadline = self._deadline(issued)
+                if sample[1]!=NEUTRAL:
+                    self.pulse_end = self.trial_end
+                return self._publish('manual',*sample)
             if self.straight:
                 if start:
                     if (start is not True or self.transport.started_session is not None
@@ -471,17 +521,35 @@ class SafetyController:
             self.pulse_end = end
         elif not self.motor_window:
             return self.latest
+        # The first alignment packet has zero propulsion. If the next
+        # camera image is still being processed, poll again within this
+        # same slot. Never advance the schedule or extend the deadline.
+        if (self.race and self.sequence_index == 1 and self.motor_window
+                and getattr(self.transport, 'setup_slot', None) == 0
+                and getattr(self.transport.lane, 'anchor', None) is not None
+                and self.transport.setup_frame is not None
+                and self.transport.evidence.get('frame_sequence') == self.transport.setup_frame
+                and self.motor_window.next_at <= now < self.motor_window.next_at + PERIOD_S/2):
+            return self.latest
         self.last_tick = issued
         self.deadline = min(self._deadline(issued), self.pulse_end)
         if self.motor_window:
             self.deadline = min(self.deadline, issued + MOTOR_INPUT_TTL_S)
+            motor_deadline = self.deadline
+            if self.turn_end is not None:
+                self.deadline = min(self.deadline, self.turn_end)
             if now >= self.deadline:
                 return self._stop('expired')
             if self.transport.iphone_sequence:
                 target = self.pulse_end - self.transport.duration_s + self.sequence_index * PERIOD_S
                 if now >= target + PERIOD_S / 2 or now - issued >= PERIOD_S / 2:
                     return self._stop('sequence slot missed')
-            if self.motor_window.sample(1, issued, now) is None:
+            # Center a full race turn a little early, leaving the next
+            # propulsion refresh on its original grid. Never queue a turn.
+            if (self.turn_end is not None and now >= self.turn_end - .015
+                    and now < self.motor_window.next_at):
+                self.motor_window.next_at += PERIOD_S
+            elif self.motor_window.sample(1, issued, now) is None:
                 return self.latest
         validated = request
         if self.transport.iphone_sequence:
@@ -499,13 +567,25 @@ class SafetyController:
                     request = VehicleCommand(self.transport.correction(), request.throttle)
                     if self.race:
                         drive = self.transport.sequence[self.sequence_index]
+                        if self.transport.autonomous_turns:
+                            if not request.steering:
+                                self.turn_end = None
+                                self.deadline = motor_deadline
+                            elif self.turn_end is None or getattr(self.transport, 'renew_turn', False):
+                                self.turn_end = issued + LIMIT_S
+                            elif now >= self.turn_end - .015:
+                                return self._stop('steering deadline')
                 except ValueError as exc:
+                    if getattr(self.transport, 'edge_align', False) is True:
+                        self.emergency = True
                     return self._stop(str(exc))
             validated = VehicleCommand(request.steering, (drive - 128) / 18)
             self.sequence_index += 1
         return self._publish('motor pulse' if first else 'motor refresh', request, validated)
 
     def _video_stop_reason(self):
+        if getattr(self.transport, 'edge_align', False) is True:
+            self.emergency = True
         if self.keeping:
             gate = self.transport.evidence.get('gate')
             return 'lane continuity lost' if gate == 'straight' else gate or 'E.5 lane lost'

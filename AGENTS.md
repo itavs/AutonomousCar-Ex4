@@ -1,5 +1,16 @@
 # Project Working Rules
 
+- Within Task 9, prioritize one uninterrupted autonomous physical lap in the
+  designated lane in under 60 seconds. Verify launch, straight tracking,
+  curve entry through exit, then the full timed lap in that order.
+- Use one agent by default. Isolate one observed blocker, reuse existing
+  tools, make one targeted correction and verify it before the next
+  supervised trial. Defer unrelated features, refactors and broad testing.
+- Preserve operator authorization, emergency stop, watchdog, communication
+  loss protection and all other safeguards. Keep private evidence local.
+  Only observed physical results establish progress. Report the evidence,
+  correction, one command and clear pass/fail criteria concisely.
+
 - Follow the official 11 To Do tasks in order, one task at a time. At the end
   of each task, report what changed, how it was checked, and the next step;
   then stop for the user's review before proceeding.

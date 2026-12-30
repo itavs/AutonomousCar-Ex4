@@ -4,7 +4,7 @@ import unittest
 import cv2
 import numpy as np
 
-from .board import BoardAnalyzer
+from .board import BoardAnalyzer, recover_thin_borders, straight_pairs
 
 
 def track(edges=(-1, 1), dash=True, shift=0, bend=0, width=1):
@@ -21,6 +21,49 @@ def track(edges=(-1, 1), dash=True, shift=0, bend=0, width=1):
 
 
 class BoardTests(unittest.TestCase):
+    def test_short_dash_pair_requires_complete_independent_straight(self):
+        rows = {y:[153-w,153+w] for y in range(160,110,-5) for w in [45+1.2*(y-115)]}
+        marks = [(155,131),(155,115)]
+        self.assertEqual(len(straight_pairs(rows,marks,153)),10)
+        for bad in ([],[70],[70,140,230],[30,250],[100,260]):
+            self.assertFalse(straight_pairs(rows|{145:bad},marks,153))
+        self.assertFalse(straight_pairs(rows,[(140,131),(140,115)],153))
+        self.assertFalse(straight_pairs(rows,[(158,131),(150,115)],153))
+
+    def test_faint_distant_dash_requires_two_strokes_and_measured_borders(self):
+        for edges,x,expected in [((-1,1),160,3),((-1,1),169,2),((-1,),160,2)]:
+            image = track(edges,dash=False,width=1.15)
+            image[133:144,157:163] = 16
+            image[117:121,158:162] = 16
+            image[107:111,x:x+2] = 16
+            image[107,x+1] = 218
+            result = BoardAnalyzer(kappa=True).update(image,0)
+            self.assertEqual(len(result.marks),expected)
+            self.assertEqual(result.status,'VALID' if expected==3 else 'PARTIAL')
+            self.assertEqual(len(BoardAnalyzer().update(image,0).marks),2)
+
+
+    def test_fragmented_edge_requires_anchored_continuous_ink(self):
+        def recover(ink):
+            rows = {y:[60+160-y] for y in range(170,109,-5)}
+            for y in (170,165,160,155):
+                rows[y].append(260+y-160)
+            rows[120].append(232)
+            recover_thin_borders(rows, ink)
+            return rows
+
+        ink = np.zeros((180,320),np.uint8)
+        for y in range(110,161):
+            ink[y,100+y] = 1
+        self.assertEqual(recover(ink)[120], [100,220,232])
+        dots = np.zeros_like(ink)
+        dots[::5] = ink[::5]
+        self.assertEqual(recover(dots)[120], [100,232])
+        ink[130,232] = 1  # Two plausible continuations.
+        self.assertEqual(recover(ink)[120], [100,232])
+        ink[130] = 0
+        self.assertEqual(recover(ink)[120], [100,232])
+
     def test_marking_combinations(self):
         for sides, dash in [((-1,1),True), ((-1,1),False), ((1,),True), ((),True)]:
             with self.subTest(sides=sides, dash=dash):

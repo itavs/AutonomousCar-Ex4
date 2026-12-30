@@ -53,16 +53,24 @@ class LaneVision(SlowVision):
                 abs(evidence['heading_px']) <= .16*self.reference.width)
 
     @staticmethod
-    def advancing(previous, current):
+    def road_flow(previous, current):
         # Allow lateral optical flow while steering. Require a coherent
         # downward component rather than interpreting a pan as progress.
         points = cv2.goodFeaturesToTrack(previous, 60, .02, 5)
         if points is None or len(points) < 6:
-            return False
+            return None
         moved, ok, error = cv2.calcOpticalFlowPyrLK(previous, current, points, None,
                                                    winSize=(15, 15), maxLevel=2)
         flow = (moved-points)[(ok[:,0] == 1) & (error[:,0] < 12), 0]
-        if len(flow) < 6:
+        return flow if len(flow) >= 6 else None
+
+    @staticmethod
+    def advancing(previous, current):
+        return LaneVision.forward_flow(LaneVision.road_flow(previous, current))
+
+    @staticmethod
+    def forward_flow(flow):
+        if flow is None:
             return False
         dx, dy = flow.T
         return bool(np.median(dy) >= .45 and

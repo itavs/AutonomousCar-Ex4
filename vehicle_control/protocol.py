@@ -11,7 +11,7 @@ _SIGNATURE = bytes((202, 71, 213))
 _CENTER = 128
 STEERING_STEP = 4 / 64
 STEERING_LEVELS = {'6.25': STEERING_STEP, '12.5': 8 / 64, '25': 16 / 64}
-CALIBRATION_LEVELS = {'25': .25, '37.5': .375, '50': .5, '60': .6}
+CALIBRATION_LEVELS = {'25': .25, '37.5': .375, '50': .5, '60': .6, '100': 1.0}
 MOTOR_STEPS = range(1, 11)
 IPHONE_THROTTLE = (131, 131, 131, 138, 143, 146, 146, 146, 128)
 # One launch only, then a lower fixed request for the remainder of 120 slots.
@@ -33,7 +33,20 @@ def steering_span(limit, packet_profile=DEFAULT_PROFILE):
         allowed.update(CALIBRATION_LEVELS.values())
     if type(limit) is not float or limit not in allowed:
         raise ValueError('Unsupported steering level.')
-    return int(64 * limit)
+    return 128 if limit == 1. else int(64 * limit)
+
+
+def app_steering(value):
+    if not -1 <= value <= 1:
+        raise ValueError('Out of range steering.')
+    return 128 + round(value * (128 if value < 0 else 127))
+
+
+def app_packet(turn, drive):
+    # Offline reference encoder. Live drive limits are enforced separately.
+    if type(turn) is not int or type(drive) is not int or not 0 <= turn <= 255 or not 128 <= drive <= 151:
+        raise ValueError('Outside forward app envelope.')
+    return _LAYOUT.pack(_SIGNATURE, 8, 102, turn, drive, 128, turn ^ drive ^ 128, 153)
 
 
 def encode(demand: VehicleCommand, *, steering_only: bool, steering_limit=STEERING_STEP,
@@ -47,6 +60,8 @@ def encode(demand: VehicleCommand, *, steering_only: bool, steering_limit=STEERI
         steering_span(steering_limit, packet_profile)
         if demand.throttle != 0 or abs(demand.steering) > steering_limit:
             raise ValueError('Steering check exceeds selected limit or requests propulsion.')
+        if steering_limit == 1.:
+            return app_packet(app_steering(demand.steering), 128)
     turn = _CENTER + round(64 * demand.steering)
     drive = _CENTER if steering_only else _CENTER + round(10 * demand.throttle)
     return _LAYOUT.pack(_SIGNATURE, profile_byte(packet_profile), 102, turn, drive, _CENTER,

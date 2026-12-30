@@ -24,6 +24,90 @@ PROFILE = [131, 131, 131, 138, 143, 146, 146, 146]
 
 
 class StraightTests(unittest.TestCase):
+    def test_preview_failure_latches_and_preserves_cause(self):
+        c = self.setup_trial()
+        self.tick(start=True)
+        self.assertTrue(c.armed)
+        ui = Mock(control=c, link=self.link, one_start=True, manual=False,
+                  calibration_ms=None, preview_block='anchor lacks live support')
+        self.link.edge_align = True
+        StraightDashboard.handle_input(ui, set(), True, camera_ok=False)
+        self.assertEqual(c.latest.reason, 'anchor lacks live support')
+        self.assertTrue(c.emergency)
+        self.assertFalse(c.armed)
+        self.assertEqual(self.packets()[-3:], [IDLE]*3)
+        StraightDashboard.handle_input(ui, set(), True, camera_ok=True)
+        self.assertFalse(c.armed)
+
+    def test_race_timestamp_collision_keeps_both_logs(self):
+        from datetime import datetime
+        from .control import ControlLogger
+        from .straight_trial import race_directory
+        folder = Path(self.enterContext(TemporaryDirectory()))
+        with patch('vehicle_control.straight_trial.datetime') as clock:
+            clock.now.return_value = datetime(2026,12,26,14,35,48,802000)
+            for suffix in ('','-2'):
+                directory = race_directory(folder)
+                self.assertEqual(directory.name,'2026-12-26_14-35-48-802'+suffix)
+                logger = ControlLogger(CONFIG,directory,mode='RACE / DRY RUN',use_directory_stamp=True)
+                logger.close()
+                self.assertEqual(logger.path.name,f'race-{directory.name}.jsonl')
+            self.assertEqual(len(list(folder.glob('*/*.jsonl'))),2)
+
+    def test_one_start_requires_a_current_authorized_click(self):
+        ui = object.__new__(StraightDashboard)
+        ui.closed = False
+        ui.one_start = True
+        ui.previous_clear = ui.calibration_ms = None
+        ui.control = Mock(armed=False,trial_end=None,closed=False,logger=None,keeping=True,race=True)
+        ui.control.snapshot.return_value = (Mock(emergency=False),0)
+        ui.control.clock.return_value = 2.
+        ui.focus = Mock(blocker='')
+        ui.focused = Mock(return_value=True)
+        ui.read_keys = Mock(return_value=set())
+        ui.link = Mock(connected=True,align=True)
+        ui.start_button = Mock()
+        ui.show_timer = Mock()
+        ui.quiet_since = 0.
+        ui.vision = Mock(return_value=(None,dict(gate='lane lost or unsupported')))
+        ui.start_once()
+        ui.control.arm.assert_not_called()
+        ui.vision.return_value = (1,dict(alignment_visible=True,diagonal=1,alignment=1))
+        ui.vision.aligned.return_value = True
+        ui.control.straight_tick.assert_not_called()
+        ui.control.snapshot.return_value[0].emergency = True
+        ui.start_once()
+        ui.control.arm.assert_not_called()
+        ui.control.snapshot.return_value[0].emergency = False
+        def arm(**kwargs):
+            ui.control.armed = True
+            ui.control.trial_end = 17.
+        ui.control.arm.side_effect = arm
+        ui.control.straight_tick.return_value = Mock(armed=True,reason='motor ready')
+        ui.start_once()
+        ui.start_once()
+        ui.control.arm.assert_called_once()
+        self.assertEqual([c.kwargs.get('start',False) for c in
+                          ui.control.straight_tick.call_args_list],[False,True])
+
+    def test_restart_requires_stopped_trial(self):
+        ui = object.__new__(StraightDashboard)
+        ui.closed = ui.restart_requested = False
+        ui.control,ui.restart_button,ui.close = Mock(),Mock(),Mock()
+        decision = Mock(armed=False,emergency=False)
+        ui.control.snapshot.return_value = (decision,0)
+        ui.control.trial_end = None
+        ui.restart()
+        decision.armed = True
+        ui.control.trial_end = 15.
+        ui.restart()
+        ui.close.assert_not_called()
+        decision.armed,decision.emergency = False,True
+        ui.restart()
+        ui.close.assert_called_once()
+        self.assertTrue(ui.restart_requested)
+        ui.control.arm.assert_not_called()
+
     @classmethod
     def setUpClass(cls):
         cls.image = SyntheticStraight(None).read()[1]

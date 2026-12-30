@@ -29,7 +29,7 @@ VECTORS_BY_LEVEL = {
     .25: dict(left=bytes.fromhex('ca47d500000000006670808000007099'),
               center=VECTORS['center'], right=bytes.fromhex('ca47d500000000006690808000009099')),
 }
-for limit, left, right in ((.375, 104, 152), (.5, 96, 160), (.6, 90, 166)):
+for limit, left, right in ((.375, 104, 152), (.5, 96, 160), (.6, 90, 166), (1., 0, 255)):
     VECTORS_BY_LEVEL[limit] = {
         name: bytes.fromhex(f'ca47d5000000000066{turn:02x}80800000{turn:02x}99')
         for name, turn in [('left', left), ('center', 128), ('right', right)]
@@ -152,7 +152,7 @@ def describe(events):
                 duration += ' WARNING: over hold limit'
         if batch[0].packet_hex:
             turn = bytes.fromhex(batch[0].packet_hex)[9]
-            duration += f', steer={turn} (0x{turn:02X}, {abs(turn - 128)/64:.2%})'
+            duration += f', steer={turn} (0x{turn:02X}, {abs(turn - 128)/(128 if turn == 0 else 127 if turn == 255 else 64):.2%})'
         if batch[0].packet_hex and len(batch) > 1:
             spacing = 1000 * (batch[-1].time - first) / (len(batch) - 1)
             duration += f', mean refresh interval {spacing:.2f} ms'

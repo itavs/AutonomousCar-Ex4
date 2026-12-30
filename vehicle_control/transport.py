@@ -9,7 +9,7 @@ from .model import NEUTRAL, VehicleCommand, number
 from .refresh import PERIOD_S
 from .protocol import (APP_PROFILE, CALIBRATION_LEVELS, DEFAULT_PROFILE, PACKET_PROFILES, STEERING_STEP,
                        IPHONE_THROTTLE, SLOW_THROTTLE, encode, encode_combined, encode_motor, encode_sequence,
-                       steering_span, validate)
+                       steering_span, validate, app_steering)
 
 
 CAR_ENDPOINT = ('172.16.11.1', 23458)
@@ -194,7 +194,9 @@ class ReferenceTransport:
                          packet_profile=self.packet_profile)
         validate(payload, steering_only=self.steering_only, steering_limit=self.steering_limit,
                  packet_profile=self.packet_profile)
-        if self.steering_only and payload[9] != 128 + round(64 * demand.steering):
+        expected = (app_steering(demand.steering) if self.steering_limit == 1.
+                    else 128 + round(64 * demand.steering))
+        if self.steering_only and payload[9] != expected:
             raise ValueError('Encoded steering does not match the validated request.')
         return payload
 
@@ -469,10 +471,15 @@ class SlowStraightTransport(StraightTransport):
         return session
 
 
+STEERING_PULSE_MS = (50, 100, 150, 500)
+
+
 class KeepingTransport(SlowStraightTransport):
     """E.5 combines a single E.3 window with approved, frame-bound corrections."""
     profile = 'E.5'
     race = False
+    steering_codes = {-.25: 112, 0.: 128, .25: 144}
+    max_turn_slots = 3
     steering_limit = .25
 
     def __init__(self, lane, **kwargs):
@@ -496,8 +503,12 @@ class KeepingTransport(SlowStraightTransport):
         self.authorized = (self.active_packets, turn, self.evidence)
         return turn
 
+    def _check_steering(self, steering):
+        if steering and self.evidence['correction_pct']*steering <= .5:
+            raise PermissionError('Steering no longer supported.')
+
     def _packet(self, demand, expires_at):
-        if type(demand) is not VehicleCommand or demand.steering not in (-.25, 0., .25):
+        if type(demand) is not VehicleCommand or demand.steering not in self.steering_codes:
             raise ValueError('Unexpected E.5 steering.')
         drive = 128
         if demand != NEUTRAL:
@@ -506,18 +517,19 @@ class KeepingTransport(SlowStraightTransport):
                 raise PermissionError('Missing steering decision.')
             if self.started_session is None or self.check_lane() != self.started_session:
                 raise PermissionError('Lost lane permission.')
-            if demand.steering and self.evidence['correction_pct']*demand.steering <= .5:
-                raise PermissionError('Steering no longer supported.')
+            self._check_steering(demand.steering)
             self.evidence = auth[2]
             self._check_window(expires_at)
             drive = self._drive_byte(demand, self.active_packets)
+            limit = self.max_turn_slots
             if demand.steering and (
-                    all(self.history[-3:]) and len(self.history) >= 3
+                    (all(self.history[-limit:]) and len(self.history) >= limit
+                     and not getattr(self, "corner_supported", False))
                     or any(x*demand.steering < 0 for x in self.history[-7:])):
                 raise PermissionError('Pulse or reversal limit.')
             self.history.append(demand.steering)
         payload = self.combined(demand)
-        turn = {-.25:112, 0.:128, .25:144}[demand.steering]
+        turn = self.steering_codes[demand.steering]
         expected = bytes.fromhex('ca47d5000800000066') + bytes(
             (turn, drive, 128, 0, 0, turn ^ drive ^ 128, 153))
         if type(payload) is not bytes or payload != expected:
